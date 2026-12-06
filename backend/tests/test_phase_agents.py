@@ -1,0 +1,90 @@
+"""Phase agent specs: explicit tool allowlists, no built-in tools, validated output (S1, S9, R2)."""
+
+from pathlib import Path
+
+import pytest
+from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions
+
+from blueflow.enrichment import CveEnricher
+from blueflow.phases import DetectionReport, ResponsePlan, TriageAssessment, json_schema
+from blueflow.phases.agents import PHASE_AGENTS, mcp_tool_name
+from blueflow.sources import FixtureAlertSource
+from blueflow.tools.detection import detection_tools
+from blueflow.tools.exposure import exposure_tools
+
+FIXTURES = Path(__file__).parent / "fixtures" / "wazuh"
+
+
+class _NoVulns:
+    async def search(self, **_):
+        return []
+
+
+def registered_tools() -> dict[str, object]:
+    """Every MCP tool BlueFlow serves, by the name the SDK exposes to the model."""
+    tools = {}
+    for server, served in (
+        ("detection", detection_tools(FixtureAlertSource(FIXTURES))),
+        ("exposure", exposure_tools(_NoVulns(), CveEnricher())),
+    ):
+        for t in served:
+            tools[mcp_tool_name(server, t.name)] = t
+    return tools
+
+
+def test_agents_cover_the_llm_phases():
+    assert set(PHASE_AGENTS) == {"detection", "triage", "response"}
+    assert PHASE_AGENTS["detection"].output_model is DetectionReport
+    assert PHASE_AGENTS["triage"].output_model is TriageAssessment
+    assert PHASE_AGENTS["response"].output_model is ResponsePlan
+
+
+@pytest.mark.parametrize("phase", ["detection", "triage", "response"])
+def test_allowlist_only_names_served_read_only_tools(phase: str):
+    served = registered_tools()
+    allowed = PHASE_AGENTS[phase].allowed_tools
+    assert allowed, "every agent needs at least one tool"
+    for name in allowed:
+        assert name in served, f"{name} is not a served tool"
+        assert served[name].annotations.read_only_hint is True
+
+
+def test_response_agent_only_proposes():
+    # Containment is executed later by code, behind the policy and approval gates (T4).
+    allowed = PHASE_AGENTS["response"].allowed_tools
+    assert all(name.startswith(("mcp__detection__", "mcp__exposure__")) for name in allowed)
+
+
+@pytest.mark.parametrize("phase", ["detection", "triage", "response"])
+def test_options_disable_builtin_tools_and_enforce_schema(phase: str):
+    spec = PHASE_AGENTS[phase]
+    options = spec.options(mcp_servers={"detection": {}, "exposure": {}})
+    assert isinstance(options, ClaudeAgentOptions)
+    assert options.tools == []  # no Bash, Read, Write, WebFetch...
+    assert options.allowed_tools == spec.allowed_tools
+    assert set(options.mcp_servers) == spec.servers
+    assert options.output_format == {"type": "json_schema", "schema": json_schema(spec.output_model)}
+    assert 1 <= options.max_turns <= 20
+    assert options.setting_sources == []  # ignore user/project settings on the host
+
+
+def test_options_require_the_servers_the_allowlist_uses():
+    with pytest.raises(ValueError, match="exposure"):
+        PHASE_AGENTS["triage"].options(mcp_servers={"detection": {}})
+
+
+@pytest.mark.parametrize("phase", ["detection", "triage", "response"])
+def test_prompt_warns_about_untrusted_evidence(phase: str):
+    prompt = PHASE_AGENTS[phase].prompt.lower()
+    assert "untrusted" in prompt and "never" in prompt
+
+
+@pytest.mark.parametrize("phase", ["detection", "triage", "response"])
+def test_agent_definition_mirrors_the_spec(phase: str):
+    spec = PHASE_AGENTS[phase]
+    definition = spec.agent_definition()
+    assert isinstance(definition, AgentDefinition)
+    assert definition.tools == spec.allowed_tools
+    assert set(definition.mcpServers) == spec.servers
+    assert definition.prompt == spec.prompt
+    assert definition.maxTurns == spec.max_turns
