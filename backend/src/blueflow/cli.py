@@ -1,4 +1,4 @@
-"""``blueflow run``: one orchestrated pass over the lab (T5.5).
+"""``blueflow run`` (one orchestrated pass, T5.5) and ``blueflow serve`` (live service, T6.3).
 
 Wires the live sources (Wazuh indexer, EPSS/KEV), the read-only MCP servers,
 the phase runner, the response gate with the lab policy, a startup reconcile
@@ -53,9 +53,42 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="wait: stay until every containment expires and is undone (default); revert: undo them now",
     )
     run.add_argument("--out", type=Path, default=Path("runs"), help="directory for the JSON run report")
+
+    srv = sub.add_parser("serve", help="live service: event stream and approvals for the UI over WebSocket")
+    srv.add_argument("--host", default="127.0.0.1", help="loopback address to listen on (default 127.0.0.1)")
+    srv.add_argument("--port", type=int, default=8765, help="WebSocket port (default 8765)")
+    srv.add_argument(
+        "--origin",
+        action="append",
+        default=None,
+        help="allowed browser Origin; repeat for several (default: the Vite dev server on port 5173)",
+    )
+    srv.add_argument("--model", default=None, help="model for every phase agent (default: CLI default)")
+    srv.add_argument("--audit", type=Path, default=Path("runs/audit.jsonl"), help="JSONL audit log of every event")
+    srv.add_argument(
+        "--approval-timeout", type=float, default=300.0, help="seconds to wait for a human answer (default 300)"
+    )
+    srv.add_argument(
+        "--on-exit",
+        choices=("revert", "wait"),
+        default="revert",
+        help="revert: undo every containment when the service stops (default); wait: stay until they expire",
+    )
+
     args = parser.parse_args(argv)
-    if args.since < 1:
+    if args.command == "run" and args.since < 1:
         parser.error("--since must be at least 1")
+    if args.command == "serve":
+        from blueflow.service import check_host
+
+        try:
+            check_host(args.host)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if not 1 <= args.port <= 65535:
+            parser.error("--port must be between 1 and 65535")
+        if args.approval_timeout <= 0:
+            parser.error("--approval-timeout must be positive")
     return args
 
 
@@ -96,28 +129,33 @@ async def _ask_on_terminal(request: ApprovalRequest) -> ApprovalDecision:
     )
 
 
-async def finish(manager: Any, mode: str, poll_seconds: float = 30.0) -> None:
-    """Never leave containments behind a one-shot run: undo them now, or wait for expiry."""
+async def finish(manager: Any, mode: str, poll_seconds: float = 30.0, reason: str = "blueflow run exited") -> None:
+    """Never leave containments behind a run or the service: undo them now, or wait for expiry."""
     if mode == "revert":
-        await manager.revert_all("blueflow run exited")
+        await manager.revert_all(reason)
         return
     while manager.active():
         await asyncio.sleep(poll_seconds)
 
 
-async def run_once(args: argparse.Namespace) -> dict[str, Any]:
+def _lab_servers() -> dict[str, Any]:
     # Imported here so `--help` and the tests do not need the SDK transport or the lab.
     from blueflow.enrichment import CveEnricher
-    from blueflow.orchestrator.runner import PhaseRunner
     from blueflow.sources import IndexerAlertSource, IndexerSettings, IndexerVulnerabilitySource
     from blueflow.tools.detection import build_detection_server
     from blueflow.tools.exposure import build_exposure_server
 
     settings = IndexerSettings.from_env()
-    servers = {
+    return {
         "detection": build_detection_server(IndexerAlertSource(settings)),
         "exposure": build_exposure_server(IndexerVulnerabilitySource(settings), CveEnricher()),
     }
+
+
+async def run_once(args: argparse.Namespace) -> dict[str, Any]:
+    from blueflow.orchestrator.runner import PhaseRunner
+
+    servers = _lab_servers()
     config = PolicyConfig.lab()
     containment = ContainmentManager(config)
     reconciled = await containment.reconcile()
@@ -143,8 +181,62 @@ async def run_once(args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
+async def serve_forever(args: argparse.Namespace) -> None:
+    """Long-running service: scheduler alive, events to the audit log and the UI (T6.3)."""
+    from blueflow.events import AuditLog, EventBus
+    from blueflow.orchestrator.runner import PhaseRunner, sdk_observer
+    from blueflow.service import DEFAULT_ORIGINS, BlueFlowService, UiApprovals, start_server
+
+    bus = EventBus()
+    bus.subscribe(AuditLog(args.audit))
+    servers = _lab_servers()
+    config = PolicyConfig.lab()
+    containment = ContainmentManager(config)
+    reconciled = await containment.reconcile()
+    bus.emit("service_started", reconciled_orphan_rules=len(reconciled), model=args.model)
+
+    approvals = UiApprovals(bus)
+    gate = ResponseGate(
+        PolicyEngine(config), CallbackApprover(approvals.ask, timeout_seconds=args.approval_timeout), containment
+    )
+
+    def reverted(items: list[Any]) -> None:
+        for c in items:
+            bus.emit(
+                "containment_reverted", containment_id=c.id, status=c.status, action=c.action.action, target=c.action.target
+            )
+
+    scheduler = ContainmentScheduler(containment, on_revert=reverted)
+    runner = PhaseRunner(servers, model=args.model, on_message=sdk_observer(bus))
+    orchestrator = Orchestrator(runner, gate, events=bus)
+
+    async def run(since_minutes: int) -> None:
+        await orchestrator.handle(since_minutes=since_minutes)
+
+    service = BlueFlowService(bus, run, approvals)
+    scheduler.start()
+    server = await start_server(service, args.host, args.port, args.origin or DEFAULT_ORIGINS)
+    print(f"blueflow serve: ws://{args.host}:{args.port} (audit: {args.audit}); Ctrl+C to stop", file=sys.stderr)
+    try:
+        await asyncio.Future()
+    finally:
+        server.close()
+        await server.wait_closed()
+        if args.on_exit == "revert":
+            reverted(await containment.revert_all("blueflow serve stopped"))
+        else:
+            await finish(containment, "wait", poll_seconds=EXIT_POLL_SECONDS)
+        await scheduler.stop()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.command == "serve":
+        try:
+            asyncio.run(serve_forever(args))
+        except KeyboardInterrupt:
+            pass
+        return 0
     result = asyncio.run(run_once(args))
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / f"run-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"

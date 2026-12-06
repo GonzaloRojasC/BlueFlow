@@ -106,3 +106,33 @@ def test_wait_on_exit_returns_once_nothing_is_active():
 
     asyncio.run(scenario())
     assert manager.reverted == []
+
+
+# --- T6.3: `blueflow serve` ---
+
+
+def test_serve_defaults_are_local_and_safe():
+    args = parse_args(["serve"])
+    assert (args.host, args.port, args.on_exit, args.approval_timeout) == ("127.0.0.1", 8765, "revert", 300.0)
+    assert args.origin is None
+
+
+def test_serve_options_are_parsed():
+    args = parse_args(
+        ["serve", "--port", "9000", "--origin", "http://localhost:4173", "--model", "haiku", "--on-exit", "wait"]
+    )
+    assert (args.port, args.origin, args.model, args.on_exit) == (9000, ["http://localhost:4173"], "haiku", "wait")
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["serve", "--host", "0.0.0.0"],
+        ["serve", "--port", "0"],
+        ["serve", "--port", "70000"],
+        ["serve", "--approval-timeout", "0"],
+    ],
+)
+def test_bad_serve_arguments_are_refused(argv):
+    with pytest.raises(SystemExit):
+        parse_args(argv)

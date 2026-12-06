@@ -1,0 +1,198 @@
+"""Live service (T6.3): event stream, run requests and the UI approver over WebSocket.
+
+``blueflow serve`` keeps one process alive: the expiry scheduler keeps
+running between runs, every event goes to the JSONL audit log and to every
+connected UI, and the UI can request a run or answer an approval.
+
+The approval channel can let a containment run, so the server is guarded:
+
+* it binds to loopback only (no authentication beyond being local);
+* the WebSocket handshake must carry an allowed ``Origin`` (blocks
+  cross-site WebSocket hijacking from any page open in the browser);
+* client messages are small, strictly validated, and only two kinds exist;
+* an approval answer is bound to the id of a pending request, counts once,
+  and no answer in time is a no (``CallbackApprover`` timeout).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import json
+import uuid
+from collections.abc import Awaitable, Callable, Sequence
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from websockets.asyncio.server import Server, ServerConnection, broadcast, serve
+
+from blueflow.events import Event, EventBus
+from blueflow.response import ApprovalDecision, ApprovalRequest
+
+MAX_MESSAGE_BYTES = 4096
+DEFAULT_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
+
+RunFn = Callable[[int], Awaitable[Any]]
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def check_host(host: str) -> None:
+    """Refuse any bind address that is not loopback (the channel has no other authentication)."""
+    if host == "localhost":
+        return
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        raise ValueError(f"{host!r} is not a loopback address") from None
+    if not address.is_loopback:
+        raise ValueError(f"{host!r} is not a loopback address; the service only listens locally")
+
+
+# --- client messages -------------------------------------------------------------------
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class RunRequest(_Strict):
+    type: Literal["run"]
+    since_minutes: int = Field(ge=1, le=1440)
+
+
+class ApprovalAnswer(_Strict):
+    type: Literal["approval"]
+    request_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    approved: bool
+
+
+ClientMessage = TypeAdapter(Annotated[RunRequest | ApprovalAnswer, Field(discriminator="type")])
+
+
+def _error(message: str) -> dict[str, str]:
+    return {"type": "error", "error": message}
+
+
+# --- approvals -------------------------------------------------------------------------
+
+
+class UiApprovals:
+    """Pending approval requests answered from the UI, each bound to its own id."""
+
+    def __init__(self, bus: EventBus, clock: Callable[[], datetime] = _utcnow):
+        self._bus = bus
+        self._clock = clock
+        self._pending: dict[str, asyncio.Future[bool]] = {}
+
+    def pending(self) -> list[str]:
+        return list(self._pending)
+
+    async def ask(self, request: ApprovalRequest) -> ApprovalDecision:
+        """Callback for ``CallbackApprover``: announce the request and wait for its answer."""
+        request_id = uuid.uuid4().hex
+        future: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+        self._pending[request_id] = future
+        self._bus.emit(
+            "approval_requested",
+            request_id=request_id,
+            incident=request.incident,
+            action=request.decision.action.model_dump(),
+            reasons=list(request.decision.reasons),
+        )
+        approved = False
+        try:
+            approved = await future
+            return ApprovalDecision(
+                approved=approved,
+                approver="ui",
+                reason="approved in the UI" if approved else "denied in the UI",
+                decided_at=self._clock(),
+            )
+        finally:
+            self._pending.pop(request_id, None)
+            self._bus.emit("approval_closed", request_id=request_id, approved=approved)
+
+    def answer(self, request_id: str, approved: bool) -> bool:
+        future = self._pending.get(request_id)
+        if future is None or future.done():
+            return False
+        future.set_result(approved)
+        return True
+
+
+# --- service ---------------------------------------------------------------------------
+
+
+class BlueFlowService:
+    def __init__(self, bus: EventBus, run: RunFn, approvals: UiApprovals):
+        self.bus = bus
+        self.approvals = approvals
+        self._run = run
+        self._task: asyncio.Task[None] | None = None
+
+    @property
+    def running(self) -> bool:
+        return self._task is not None and not self._task.done()
+
+    async def handle(self, raw: str | bytes) -> dict[str, Any]:
+        if not isinstance(raw, str):
+            return _error("only text messages are accepted")
+        try:
+            message = ClientMessage.validate_json(raw)
+        except ValidationError as exc:
+            return _error(f"invalid message: {exc.error_count()} problem(s)")
+        if isinstance(message, RunRequest):
+            if self.running:
+                return _error("a run is already in progress")
+            self._task = asyncio.create_task(self._guarded(message.since_minutes))
+            return {"type": "ack", "run": "started"}
+        if not self.approvals.answer(message.request_id, message.approved):
+            return _error("unknown or already answered approval request")
+        return {"type": "ack", "request_id": message.request_id}
+
+    async def wait_idle(self) -> None:
+        if self._task is not None:
+            await self._task
+
+    async def _guarded(self, since_minutes: int) -> None:
+        try:
+            await self._run(since_minutes)
+        except Exception as exc:  # noqa: BLE001 - report it; the service stays up
+            self.bus.emit("run_failed", error=f"{type(exc).__name__}: {exc}")
+
+
+async def start_server(
+    service: BlueFlowService,
+    host: str,
+    port: int,
+    origins: Sequence[str] = DEFAULT_ORIGINS,
+) -> Server:
+    """WebSocket server: snapshot of recent events on connect, then every new event."""
+    check_host(host)
+    clients: set[ServerConnection] = set()
+
+    def forward(event: Event) -> None:
+        if clients:
+            broadcast(clients, json.dumps({"type": "event", "event": event.as_dict()}, ensure_ascii=False))
+
+    service.bus.subscribe(forward)
+
+    async def handler(connection: ServerConnection) -> None:
+        snapshot = json.dumps(
+            {"type": "snapshot", "events": [e.as_dict() for e in service.bus.recent()]}, ensure_ascii=False
+        )
+        # No await between registering and sending: the snapshot frame is written before any
+        # broadcast, so the client sees every event exactly once.
+        clients.add(connection)
+        try:
+            await connection.send(snapshot)
+            async for raw in connection:
+                await connection.send(json.dumps(await service.handle(raw)))
+        finally:
+            clients.discard(connection)
+
+    return await serve(handler, host, port, origins=list(origins), max_size=MAX_MESSAGE_BYTES)

@@ -44,6 +44,26 @@ npm test
 npm run dev
 ```
 
+## Running against the lab
+
+Both commands read the Wazuh indexer settings from the environment and call the
+LLM through the Claude Agent SDK on every run.
+
+```bash
+cd backend
+# One pass: detection → triage → response, JSON report in runs/.
+# --on-exit wait (default) stays until every containment expires; revert undoes them now.
+uv run blueflow run --since 30 --model haiku
+
+# Live service for the UI: WebSocket on ws://127.0.0.1:8765, JSONL audit log in runs/audit.jsonl.
+# Listens on loopback only and accepts browser connections from the Vite dev server origin.
+# Approvals come from the UI and time out to "no" after --approval-timeout seconds (default 300).
+# Containments are reverted when the service stops (--on-exit revert, the default).
+uv run blueflow serve --model haiku
+```
+
+Then start the UI (`npm run dev` in `frontend/`) and open http://localhost:5173.
+
 ## Safety principles
 
 - Tools start read-only; every tool an agent may call is on an explicit allowlist.

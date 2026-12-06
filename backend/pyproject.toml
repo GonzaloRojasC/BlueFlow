@@ -11,6 +11,7 @@ dependencies = [
     "claude-agent-sdk>=0.2.190",
     "httpx>=0.29.0",
     "pydantic>=2.14.4",
+    "websockets>=16.0",
 ]
 
 [project.scripts]
