@@ -29,10 +29,11 @@ export interface FlowEdgeData extends Record<string, unknown> {
 export type FlowNode = Node<FlowNodeData, 'flow'>
 export type FlowEdge = Edge<FlowEdgeData, 'packet'>
 
-const COLUMN = 210
+const COLUMN = 170
 const PIPELINE_Y = 170
 const BELOW_Y = 340
-const TOOL_STEP = 80
+/** Each node shows its label under the orb, so stacked tools need room for it. */
+const TOOL_STEP = 112
 
 /** Pipeline stages after 01 sources (code reads the sources). */
 const STAGES: { phase: PhaseId; id: string; kind: FlowNodeKind; label: string; detail: string }[] = [

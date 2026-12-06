@@ -1,6 +1,7 @@
 import '@xyflow/react/dist/style.css'
 import { FlowGraph } from './components/FlowGraph'
-import { ApprovalPanel, EventLog, PhaseLane, RunControls } from './components/Panels'
+import { GlyphIcon, Logo } from './components/icons'
+import { ApprovalPanel, EventLog, PhaseLane, RunControls, StatStrip } from './components/Panels'
 import { type SocketFactory, useEventStream } from './flow/useEventStream'
 import './App.css'
 
@@ -17,27 +18,52 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
 
   return (
     <div className="app">
-      <header className="app__header">
-        <h1>BlueFlow</h1>
-        <RunControls
-          status={status}
-          run={state.run}
-          lastError={lastError}
-          onRun={(since) => send({ type: 'run', since_minutes: since })}
-        />
-      </header>
-      <PhaseLane active={state.activePhase} />
-      <div className="app__body">
-        <main className="app__graph">
-          <FlowGraph state={state} />
-        </main>
-        <aside className="app__side">
+      <div className="frame">
+        <header className="topbar">
+          <div className="brand">
+            <Logo />
+            <h1>BlueFlow</h1>
+          </div>
+          <RunControls
+            status={status}
+            run={state.run}
+            lastError={lastError}
+            onRun={(since) => send({ type: 'run', since_minutes: since })}
+          />
+        </header>
+
+        <div className="titlebar">
+          <p className="titlebar__title">Response Center</p>
+          <p className="titlebar__subtitle">Wazuh alerts to contained, evidenced incidents, with a human on every high-impact step.</p>
+        </div>
+
+        <StatStrip run={state.run} tools={state.tools} approvals={state.approvals.length} />
+
+        <div className="grid">
+          <main className="card card--dark topology">
+            <header className="card__header">
+              <h2>
+                <span className="card__icon" aria-hidden="true">
+                  <GlyphIcon name="orchestrator" size={16} />
+                </span>
+                Agent topology
+              </h2>
+              <span className="legend">
+                <span className="legend__item legend__item--live">Active</span>
+                <span className="legend__item legend__item--fail">Failed</span>
+              </span>
+            </header>
+            <div className="topology__canvas">
+              <FlowGraph state={state} />
+            </div>
+          </main>
+          <PhaseLane active={state.activePhase} run={state.run} />
+          <EventLog events={state.log} />
           <ApprovalPanel
             approvals={state.approvals}
             onAnswer={(requestId, approved) => send({ type: 'approval', request_id: requestId, approved })}
           />
-          <EventLog events={state.log} />
-        </aside>
+        </div>
       </div>
     </div>
   )

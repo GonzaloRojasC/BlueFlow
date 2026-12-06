@@ -1,9 +1,15 @@
 :root {
-  font: 16px/1.45 system-ui, 'Segoe UI', Roboto, sans-serif;
-  color: #e6e8f2;
-  background: #0f1220;
+  font: 15px/1.45 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  color: #0f1b24;
+  background: #e4e9ec;
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
   margin: 0;
+}
+
+* {
+  box-sizing: border-box;
 }
