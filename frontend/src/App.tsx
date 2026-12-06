@@ -59,21 +59,23 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
     <div className="app">
       <div className="frame">
         <header className="topbar">
-          <div className="brand">
-            <Logo />
-            <h1>BlueFlow</h1>
+          <div className="topbar__left">
+            <div className="brand">
+              <Logo />
+              <h1>BlueFlow</h1>
+            </div>
+            <button
+              type="button"
+              className="btn-ghost topbar__dashboard"
+              onClick={() => {
+                setDashboardOpen(true)
+                requestDashboard(dashboard?.since)
+              }}
+            >
+              <GlyphIcon name="dashboard" size={16} />
+              Dashboard
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn-ghost topbar__dashboard"
-            onClick={() => {
-              setDashboardOpen(true)
-              requestDashboard(dashboard?.since)
-            }}
-          >
-            <GlyphIcon name="dashboard" size={16} />
-            Dashboard
-          </button>
           <RunControls
             status={status}
             run={state.run}

@@ -59,10 +59,27 @@ uv run blueflow run --since 30
 # Listens on loopback only and accepts browser connections from the Vite dev server origin.
 # Approvals come from the UI and time out to "no" after --approval-timeout seconds (default 300).
 # Containments are reverted when the service stops (--on-exit revert, the default).
+# --model sets the default agents' model (haiku); --eval-dir is where the dashboard
+# finds evaluation reports (default runs/eval).
 uv run blueflow serve
 ```
 
 Then start the UI (`npm run dev` in `frontend/`) and open http://localhost:5173.
+
+### What the UI offers
+
+| Feature | What it does | Guard rails |
+|---------|--------------|-------------|
+| Model selector | Choose `haiku` (default), `sonnet` or `opus` for the agents of a run and, separately, for the chat. Opus shows a cost warning. | The server accepts only those three names (`blueflow.models`); anything else is refused. |
+| Thinking bubble | A running agent shows a thought balloon with its latest line (its last message or tool call), cut with `...`. Clicking it opens everything that agent said and called in its current run. | Shows only what the SDK reported; no extended thinking is requested and nothing is invented. |
+| Assistant chat (**Ask BlueFlow**) | Answers questions about the app, the state of the run and the results, formatted as markdown. **Explain in chat** on a pending approval opens the chat with that request referenced. | Read-only: it has no tools, a deny-all hook, and cannot approve, deny, run or revert anything. Run state and events reach it as untrusted data inside delimiters; the approval request id never does. Question 1000 chars, answer 1900 chars, budget cap per answer. |
+| Dashboard | A second window with the lab (attacker, victim, gateway, Wazuh manager), the traffic seen, alerts by level, rule, source and port, vulnerabilities with CVSS, EPSS and KEV, containments in force with their expiry, the last run cost, and the report list. | Read-only; it aggregates what the agents' own sources return. A failing source only empties its own section. The snapshot has a 10 s deadline. |
+| Reports | Click a report in the dashboard to read it as a note (markdown or indented JSON). | The server lists and reads only the evidence, notification, lessons and evaluation files under `--evidence` and `--eval-dir` (default `runs/eval`); anything else is refused. 256 KiB cap. |
+
+Every text that comes from a model, a log or a report is rendered by an
+in-house markdown renderer that never interprets HTML, never loads images and
+only links credential-free `http(s)` URLs. Panels open with a spring animation
+(GSAP) that is skipped under `prefers-reduced-motion`.
 
 ### Evidence, notification drafts and lessons
 

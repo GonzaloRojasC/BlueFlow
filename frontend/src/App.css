@@ -53,6 +53,12 @@
   flex-wrap: wrap;
 }
 
+.topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
 .brand {
   display: flex;
   align-items: center;

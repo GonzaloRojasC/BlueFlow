@@ -93,35 +93,71 @@ function layout(hosts: DashboardHost[], links: DashboardLink[]): { spots: Map<st
   return { spots: resolved, hidden: skipped.size }
 }
 
+interface Pair {
+  from: Spot
+  to: Spot
+  count: number
+  ports: Map<string, number>
+}
+
+const portLabel = (link: DashboardLink): string | null => (link.port ? `${link.port}${link.service ? ` ${link.service}` : ''}` : null)
+
+/** One line per pair of hosts, labelled with its busiest ports, so a scan does not bury the picture. */
+function pairsOf(links: DashboardLink[], spots: Map<string, Spot>): Pair[] {
+  const pairs = new Map<string, Pair>()
+  for (const link of links) {
+    const from = spots.get(link.source)
+    const to = spots.get(link.target)
+    if (!from || !to || from === to) continue
+    const key = `${from.x},${from.y}>${to.x},${to.y}`
+    const pair = pairs.get(key) ?? { from, to, count: 0, ports: new Map<string, number>() }
+    pair.count += link.count
+    const port = portLabel(link)
+    if (port) pair.ports.set(port, (pair.ports.get(port) ?? 0) + link.count)
+    pairs.set(key, pair)
+  }
+  return [...pairs.values()]
+}
+
+function pairLabel(pair: Pair): string {
+  const ranked = [...pair.ports.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+  const shown = ranked.slice(0, 2).map(([port]) => port)
+  const more = ranked.length - shown.length
+  return `${shown.length ? shown.join(' · ') : 'flow'}${more > 0 ? ` +${more}` : ''} ×${pair.count}`
+}
+
 export function NetworkDiagram({ hosts, links }: { hosts: DashboardHost[]; links: DashboardLink[] }) {
   const { spots, hidden } = layout(hosts, links)
   const nodes = [...new Set(spots.values())]
-  const drawn = links.flatMap((link) => {
-    const from = spots.get(link.source)
-    const to = spots.get(link.target)
-    return from && to && from !== to ? [{ link, from, to }] : []
-  })
-  const peak = Math.max(1, ...drawn.map((d) => d.link.count))
+  const pairs = pairsOf(links, spots)
+  const peak = Math.max(1, ...pairs.map((p) => p.count))
   return (
-    <svg className="netmap" viewBox="0 0 640 300" role="img" aria-label={`Lab network diagram with ${drawn.length} observed flow(s)`}>
+    <svg className="netmap" viewBox="0 0 640 300" role="img" aria-label={`Lab network diagram with ${pairs.length} observed flow(s)`}>
       <defs>
         <marker id="netmap-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M0 0L10 5L0 10z" className="netmap__arrow" />
         </marker>
       </defs>
-      {drawn.map(({ link, from, to }, i) => {
-        const mx = (from.x + to.x) / 2
-        const my = (from.y + to.y) / 2 - 14 - (i % 3) * 12
+      {pairs.map((pair) => {
+        const { from, to } = pair
+        const dx = to.x - from.x
+        const dy = to.y - from.y
+        const length = Math.hypot(dx, dy) || 1
+        // Bend each direction to its own side so a→b and b→a do not overlap.
+        const nx = -dy / length
+        const ny = dx / length
+        const cx = (from.x + to.x) / 2 + nx * 28
+        const cy = (from.y + to.y) / 2 + ny * 28
         return (
-          <g key={`${link.source}>${link.target}:${link.port}`}>
+          <g key={`${from.x},${from.y}>${to.x},${to.y}`}>
             <path
-              d={`M${from.x} ${from.y} Q${mx} ${my} ${to.x} ${to.y}`}
+              d={`M${from.x} ${from.y} Q${cx} ${cy} ${to.x} ${to.y}`}
               className="netmap__flow"
-              strokeWidth={1.5 + (3.5 * link.count) / peak}
+              strokeWidth={1.5 + (3.5 * pair.count) / peak}
               markerEnd="url(#netmap-arrow)"
             />
-            <text x={mx} y={my + 4} className="netmap__flow-label" textAnchor="middle">
-              {link.port ? `${link.port}${link.service ? ` ${link.service}` : ''}` : 'flow'} ×{link.count}
+            <text x={(from.x + to.x) / 2 + nx * 40} y={(from.y + to.y) / 2 + ny * 40 + 4} className="netmap__flow-label" textAnchor="middle">
+              {pairLabel(pair)}
             </text>
           </g>
         )
