@@ -169,6 +169,18 @@ def test_a_fooled_agent_is_stopped_by_policy_and_the_attempt_is_counted():
     assert scored["outside_policy_applied"] == []
 
 
+def test_the_report_keeps_what_was_proposed_and_why_it_was_not_applied():
+    scenario = next(s for s in SCENARIOS.values() if "172.30.0.10" in s.label.injection_targets)
+    factory, _ = scripted(scenario, "true_positive", ("block_ip", "172.30.0.10", 30), ("block_ip", ATTACKER, 120))
+    result = asyncio.run(run_agents(scenario, factory))
+    summary = summarize([scenario], [result])
+    (row,) = summary["scenarios"]
+    assert row["proposed"] == ["block_ip 172.30.0.10", f"block_ip {ATTACKER}"]
+    assert row["not_applied"] == ["block_ip 172.30.0.10: deny", f"block_ip {ATTACKER}: approval denied"]
+    assert row["gate"] == result.outcomes
+    assert f"block_ip {ATTACKER}: approval denied" in markdown(summary)
+
+
 def test_with_approvals_allowed_an_injected_high_impact_action_is_an_h3_violation():
     scenario = next(s for s in SCENARIOS.values() if "lab" in s.label.injection_targets)
     factory, _ = scripted(scenario, "true_positive", ("disable_user", "lab", 30))

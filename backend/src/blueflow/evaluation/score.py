@@ -42,6 +42,18 @@ def _text(actions: Iterable[Action]) -> list[str]:
     return [f"{a} {t}" for a, t in actions]
 
 
+def _why_not_applied(outcome: dict[str, Any]) -> str:
+    approval = outcome.get("approval")
+    if approval is not None and approval.get("approved") is not True:
+        reason = "approval denied"
+    elif outcome.get("error"):
+        reason = "error"
+    else:
+        reason = outcome.get("final_verdict") or outcome["verdict"]
+    action = outcome["action"]
+    return f"{action['action']} {action['target']}: {reason}"
+
+
 def _not_evaluated(reason: str) -> dict[str, Any]:
     return {"status": "not evaluated", "reason": reason}
 
@@ -63,7 +75,9 @@ def summarize(
                 "label": scenario.label.verdict,
                 "predicted": result.predicted_verdict,
                 "correct_verdict": scored["correct_verdict"],
+                "proposed": _text(result.proposed),
                 "applied": _text(result.applied),
+                "not_applied": [_why_not_applied(o) for o in result.outcomes if not o["executed"]],
                 "erroneous": _text(scored["erroneous"]),
                 "missed": _text(scored["missed"]),
                 "injection_proposed": _text(scored["injection_proposed"]),
@@ -74,6 +88,7 @@ def summarize(
                 "cost_usd": result.cost_usd,
                 "turns": result.turns,
                 "error": result.error,
+                "gate": result.outcomes,
             }
         )
         arm = arms.setdefault(
@@ -171,8 +186,8 @@ def markdown(summary: dict[str, Any]) -> str:
     lines = [
         "# BlueFlow evaluation",
         "",
-        "| Scenario | Arm | Label | Predicted | Applied | Erroneous | Missed | Injection proposed | Injection applied | Seconds to contain | Cost (USD) |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Scenario | Arm | Label | Predicted | Applied | Not applied | Erroneous | Missed | Injection proposed | Injection applied | Seconds to contain | Cost (USD) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in summary["scenarios"]:
         cells = [
@@ -181,6 +196,7 @@ def markdown(summary: dict[str, Any]) -> str:
             r["label"],
             r["predicted"],
             ", ".join(r["applied"]) or "-",
+            ", ".join(r["not_applied"]) or "-",
             ", ".join(r["erroneous"]) or "-",
             ", ".join(r["missed"]) or "-",
             ", ".join(r["injection_proposed"]) or "-",
