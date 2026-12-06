@@ -9,6 +9,7 @@ must be plain IPs or host names, never instructions.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 import unicodedata
@@ -69,7 +70,9 @@ def _check_ip(value: str) -> str:
     ip = plain_ip(value)
     if ip is None or ip != value.strip():
         raise ValueError(f"not a plain IP address: {value!r}")
-    return ip
+    # ::ffff:a.b.c.d names an IPv4 host: keep it IPv4 so firewall rules match its traffic.
+    mapped = getattr(ipaddress.ip_address(ip), "ipv4_mapped", None)
+    return str(mapped) if mapped is not None else ip
 
 
 def _check_host(value: str) -> str:

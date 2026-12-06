@@ -8,10 +8,12 @@ to call and returns a validated object. Each agent:
   only pre-approves, so every other tool of the servers it uses is disallowed;
 - gets no built-in tools (no shell, files or web) and ignores host settings;
 - must answer with the JSON schema of its output model (R2);
-- has a turn limit, which bounds token use.
+- has a turn limit, which bounds token use;
+- runs behind a ``PreToolUse`` hook that denies, at runtime, any tool call
+  outside its allowlist (defense in depth if the CLI ever lets one through).
 
 Callers may tune only the settings in ``OVERRIDABLE``; the guards above cannot
-be overridden.
+be overridden. Extra hooks are added after the tool guard, never instead of it.
 
 The response agent proposes actions only; executing them is code behind the
 policy and approval gates.
@@ -23,7 +25,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions
+from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
 from pydantic import BaseModel
 
 from blueflow.phases.schemas import DetectionReport, ResponsePlan, TriageAssessment, json_schema
@@ -86,6 +88,25 @@ class PhaseAgent:
     def prompt(self) -> str:
         return f"{self.instructions}\n\n{_UNTRUSTED_RULE}\n\n{_OUTPUT_RULE}"
 
+    def tool_guard(self) -> HookMatcher:
+        """PreToolUse hook (every tool) that denies anything outside the allowlist."""
+        allowed = frozenset(self.allowed_tools)
+        phase = self.phase
+
+        async def guard(hook_input: Any, tool_use_id: str | None, context: Any) -> dict[str, Any]:
+            name = hook_input.get("tool_name", "")
+            if name in allowed:
+                return {}
+            return {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": f"{name} is not on the {phase} agent's tool allowlist",
+                }
+            }
+
+        return HookMatcher(matcher=None, hooks=[guard])
+
     def options(self, mcp_servers: Mapping[str, Any], **overrides: Any) -> ClaudeAgentOptions:
         """Options for running this phase as its own ``query()``."""
         guarded = set(overrides) - OVERRIDABLE
@@ -105,6 +126,11 @@ class PhaseAgent:
             "setting_sources": [],
             "model": self.model,
         }
+        extra_hooks = overrides.pop("hooks", None) or {}
+        hooks: dict[str, list[HookMatcher]] = {"PreToolUse": [self.tool_guard()]}
+        for event, matchers in extra_hooks.items():
+            hooks.setdefault(event, []).extend(matchers)
+        settings["hooks"] = hooks
         settings.update(overrides)
         return ClaudeAgentOptions(**settings)
 

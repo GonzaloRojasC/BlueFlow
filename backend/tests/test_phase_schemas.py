@@ -194,3 +194,11 @@ def test_free_text_rejects_control_characters(text: str):
 def test_long_text_keeps_line_breaks():
     plan = parse_phase_output(ResponsePlan, {**PLAN, "rationale": "line one\nline two\n"})
     assert plan.rationale == "line one\nline two"
+
+
+def test_ipv4_mapped_targets_are_stored_as_ipv4():
+    # Otherwise a block would land in ip6tables and never match IPv4 traffic.
+    plan = parse_phase_output(ResponsePlan, with_action(target="::ffff:172.30.0.2"))
+    assert plan.actions[0].target == "172.30.0.2"
+    report = parse_phase_output(DetectionReport, with_incident(src_ips=["::ffff:172.30.0.2"]))
+    assert report.incidents[0].src_ips == ["172.30.0.2"]

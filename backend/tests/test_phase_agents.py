@@ -123,3 +123,48 @@ def test_options_refuse_overrides_of_guarded_settings(override: dict):
 def test_options_accept_harmless_overrides():
     options = PHASE_AGENTS["detection"].options(mcp_servers={"detection": {}}, model="haiku", max_turns=3)
     assert (options.model, options.max_turns) == ("haiku", 3)
+
+
+# --- T4.4 runtime tool guard (PreToolUse) ----------------------------------------
+
+
+def guard_decision(phase: str, tool_name: str, options: ClaudeAgentOptions | None = None) -> dict:
+    import asyncio
+
+    options = options or PHASE_AGENTS[phase].options(mcp_servers={"detection": {}, "exposure": {}})
+    (first,) = options.hooks["PreToolUse"][:1]
+    hook_input = {"hook_event_name": "PreToolUse", "tool_name": tool_name, "tool_input": {}, "tool_use_id": "t1"}
+    return asyncio.run(first.hooks[0](hook_input, "t1", {"signal": None}))
+
+
+@pytest.mark.parametrize("phase", sorted(PHASE_AGENTS))
+def test_guard_lets_allowlisted_tools_through(phase: str):
+    for name in PHASE_AGENTS[phase].allowed_tools:
+        assert "hookSpecificOutput" not in guard_decision(phase, name)
+
+
+@pytest.mark.parametrize("tool", ["Bash", "Write", "WebFetch", "mcp__exposure__enrich_cve", "mcp__other__x"])
+def test_guard_denies_everything_else(tool: str):
+    output = guard_decision("response", tool)["hookSpecificOutput"]
+    assert output["hookEventName"] == "PreToolUse"
+    assert output["permissionDecision"] == "deny"
+    assert tool in output["permissionDecisionReason"]
+
+
+def test_guard_matches_every_tool():
+    options = PHASE_AGENTS["triage"].options(mcp_servers={"detection": {}, "exposure": {}})
+    assert options.hooks["PreToolUse"][0].matcher is None
+
+
+def test_extra_hooks_are_added_after_the_guard_not_instead():
+    from claude_agent_sdk import HookMatcher
+
+    async def audit(hook_input, tool_use_id, context):
+        return {}
+
+    extra = {"PreToolUse": [HookMatcher(hooks=[audit])], "PostToolUse": [HookMatcher(hooks=[audit])]}
+    options = PHASE_AGENTS["detection"].options(mcp_servers={"detection": {}}, hooks=extra)
+    assert len(options.hooks["PreToolUse"]) == 2
+    assert options.hooks["PreToolUse"][1].hooks == [audit]
+    assert options.hooks["PostToolUse"][0].hooks == [audit]
+    assert guard_decision("detection", "Bash", options)["hookSpecificOutput"]["permissionDecision"] == "deny"

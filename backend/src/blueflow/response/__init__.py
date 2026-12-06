@@ -14,9 +14,11 @@ from blueflow.response.containment import (
     ContainmentManager,
     subprocess_runner,
 )
+from blueflow.response.gate import ActionOutcome, ResponseGate
 from blueflow.response.policy import PolicyConfig, PolicyDecision, PolicyEngine, Verdict
 
 __all__ = [
+    "ActionOutcome",
     "ApprovalDecision",
     "ApprovalRequest",
     "Approver",
@@ -29,6 +31,7 @@ __all__ = [
     "PolicyConfig",
     "PolicyDecision",
     "PolicyEngine",
+    "ResponseGate",
     "Verdict",
     "subprocess_runner",
 ]
