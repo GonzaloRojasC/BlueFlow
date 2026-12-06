@@ -168,3 +168,68 @@ describe('chat events', () => {
     expect(state.chat.messages.at(-1)?.role).toBe('assistant')
   })
 })
+
+describe('agent activity (what the SDK emitted)', () => {
+  const text = (agent: string, t: string) => ev('agent_text', { agent, text: t })
+  const toolCall = (agent: string, id: string, name = 'wazuh_search', input: unknown = { q: 'ssh' }) =>
+    ev('tool_call', { agent, tool_use_id: id, tool: `mcp__wazuh__${name}`, server: 'wazuh', name, input })
+  const toolResult = (agent: string, id: string, content: string, is_error = false) =>
+    ev('tool_result', { agent, tool_use_id: id, content, is_error })
+
+  it('keeps the sequence of an agent in the order it happened', () => {
+    const state = reduceAll(initialState, [
+      ev('phase_started', { agent: 'triage' }),
+      text('triage', 'Looking at the SSH alerts.'),
+      toolCall('triage', 't1'),
+      toolResult('triage', 't1', '3 hits'),
+      text('triage', 'Verdict: true positive.'),
+    ])
+    expect(state.activity.triage.map((i) => [i.kind, i.text])).toEqual([
+      ['text', 'Looking at the SSH alerts.'],
+      ['tool', 'wazuh_search'],
+      ['result', '3 hits'],
+      ['text', 'Verdict: true positive.'],
+    ])
+  })
+
+  it('keeps tool input and failure as plain strings', () => {
+    const state = reduceAll(initialState, [toolCall('triage', 't1', 'wazuh_search', { q: 'ssh', n: 3 }), toolResult('triage', 't1', 'boom', true)])
+    const [call, result] = state.activity.triage
+    expect(call.detail).toBe('{"q":"ssh","n":3}')
+    expect(result.isError).toBe(true)
+  })
+
+  it('starts a new sequence when the agent starts again, and keeps the others', () => {
+    const state = reduceAll(initialState, [
+      text('detection', 'detecting'),
+      text('triage', 'first incident'),
+      ev('phase_started', { agent: 'triage' }),
+      text('triage', 'second incident'),
+    ])
+    expect(state.activity.triage.map((i) => i.text)).toEqual(['second incident'])
+    expect(state.activity.detection.map((i) => i.text)).toEqual(['detecting'])
+  })
+
+  it('keeps the last 60 items and caps each text', () => {
+    const many = reduceAll(initialState, Array.from({ length: 80 }, (_, i) => text('triage', `step ${i}`)))
+    expect(many.activity.triage).toHaveLength(60)
+    expect(many.activity.triage.at(-1)?.text).toBe('step 79')
+    const long = reduce(initialState, text('triage', 'x'.repeat(20000)))
+    expect(long.activity.triage[0].text.length).toBeLessThanOrEqual(4000)
+  })
+
+  it('does not show the internal answer-submitting tool and ignores malformed events', () => {
+    const state = reduceAll(initialState, [
+      ev('tool_call', { agent: 'triage', tool_use_id: 's', tool: 'StructuredOutput', name: 'StructuredOutput', input: {} }),
+      ev('agent_text', { agent: 'triage' }),
+      ev('agent_text', { text: 'no agent' }),
+      ev('tool_result', { agent: 'triage', content: 5 }),
+    ])
+    expect(state.activity.triage ?? []).toEqual([])
+  })
+
+  it('still logs those events', () => {
+    const state = reduceAll(initialState, [text('triage', 'hello')])
+    expect(state.log.map((e) => e.kind)).toEqual(['agent_text'])
+  })
+})

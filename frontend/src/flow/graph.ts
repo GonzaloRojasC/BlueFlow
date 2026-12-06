@@ -8,6 +8,7 @@
  */
 import type { Edge, Node } from '@xyflow/react'
 import type { PhaseId } from '../phases'
+import { thoughtOf } from './activity'
 import type { FlowState, RunStatus } from './state'
 
 export type FlowNodeKind = 'orchestrator' | 'agent' | 'gate' | 'tool'
@@ -18,6 +19,9 @@ interface NodeInfo {
   detail: string
   status: RunStatus
   current: boolean
+  /** Agent nodes only: which agent this is and, while it runs, its latest line (see `thoughtOf`). */
+  agent?: string
+  thought?: string | null
 }
 
 export type FlowNodeData = NodeInfo & { pulse: number } & Record<string, unknown>
@@ -103,6 +107,7 @@ export function buildGraph(state: FlowState): { nodes: FlowNode[]; edges: FlowEd
           detail: stage.detail,
           status: agent ? agentStatus(state, agent) : state.activePhase === stage.phase ? 'running' : 'idle',
           current: state.activePhase === stage.phase,
+          ...(agent ? { agent, thought: thoughtOf(state, agent) } : {}),
         },
         state,
       ),
@@ -128,6 +133,8 @@ export function buildGraph(state: FlowState): { nodes: FlowNode[]; edges: FlowEd
         detail: 'proposes actions only',
         status: agentStatus(state, 'response'),
         current: state.activeAgent === 'response',
+        agent: 'response',
+        thought: thoughtOf(state, 'response'),
       },
       state,
     ),

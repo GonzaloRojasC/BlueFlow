@@ -499,5 +499,72 @@ describe('App', () => {
       expect(names.join(' ')).not.toMatch(/approve|deny|run|revert|contain/i)
     })
   })
-})
 
+  describe('thinking bubble', () => {
+    const start = (agent: string) => event('phase_started', { agent })
+    const said = (agent: string, text: string) => event('agent_text', { agent, text })
+    // React Flow keeps nodes `visibility: hidden` until it has measured them, and jsdom cannot measure:
+    // the accessible name of a hidden node is empty, so look the button up by its aria-label.
+    const bubble = () => screen.queryByLabelText(/what the triage agent is thinking/i)
+
+    it('shows what the running agent is doing, cut with "...", and hides it when the agent is done', () => {
+      const socket = renderApp()
+      expect(bubble()).toBeNull()
+      socket.push({ type: 'event', event: start('triage') })
+      socket.push({ type: 'event', event: said('triage', 'Comparing the failed logins with the baseline of the last hour for the victim host') })
+      expect(bubble()).toHaveTextContent(/^Comparing the failed logins.*\.\.\.$/)
+      socket.push({ type: 'event', event: event('phase_finished', { agent: 'triage', ok: true, turns: 1, cost_usd: 0 }) })
+      expect(bubble()).toBeNull()
+    })
+
+    it('opens the whole sequence when clicked: text formatted, tool calls and results as text', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: start('triage') })
+      socket.push({ type: 'event', event: said('triage', 'First **hypothesis**: brute force.') })
+      socket.push({
+        type: 'event',
+        event: event('tool_call', { agent: 'triage', tool_use_id: 't1', tool: 'mcp__wazuh__search', server: 'wazuh', name: 'search', input: { q: 'ssh' } }),
+      })
+      socket.push({ type: 'event', event: event('tool_result', { agent: 'triage', tool_use_id: 't1', content: '3 hits', is_error: false }) })
+      socket.push({ type: 'event', event: said('triage', 'Verdict: **true positive**.') })
+      fireEvent.click(bubble()!)
+      const dialog = screen.getByRole('dialog', { name: /triage agent: thinking/i })
+      const strong = Array.from(dialog.querySelectorAll('strong')).map((n) => n.textContent)
+      expect(strong).toEqual(['hypothesis', 'true positive'])
+      const text = dialog.textContent ?? ''
+      expect(text.indexOf('First')).toBeLessThan(text.indexOf('search'))
+      expect(text.indexOf('search')).toBeLessThan(text.indexOf('3 hits'))
+      expect(text.indexOf('3 hits')).toBeLessThan(text.indexOf('Verdict'))
+      expect(text).toContain('{"q":"ssh"}')
+    })
+
+    it('keeps growing while open and closes with Escape', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: start('triage') })
+      socket.push({ type: 'event', event: said('triage', 'one') })
+      fireEvent.click(bubble()!)
+      socket.push({ type: 'event', event: said('triage', 'two arrived later') })
+      expect(within(screen.getByRole('dialog')).getByText('two arrived later')).toBeInTheDocument()
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('renders hostile thinking, tool input and tool output as text', () => {
+      const hostile = '<img src=x onerror="alert(1)"> [x](javascript:alert(1)) ![p](https://evil.example/p.png)'
+      const socket = renderApp()
+      socket.push({ type: 'event', event: start('triage') })
+      socket.push({ type: 'event', event: said('triage', hostile) })
+      socket.push({
+        type: 'event',
+        event: event('tool_call', { agent: 'triage', tool_use_id: 't1', tool: 'mcp__wazuh__search', server: 'wazuh', name: 'search', input: { q: hostile } }),
+      })
+      socket.push({ type: 'event', event: event('tool_result', { agent: 'triage', tool_use_id: 't1', content: hostile, is_error: false }) })
+      expect(bubble()?.querySelector('img')).toBeNull()
+      fireEvent.click(bubble()!)
+      const dialog = screen.getByRole('dialog')
+      expect(dialog.querySelector('img')).toBeNull()
+      expect(dialog.querySelector('a')).toBeNull()
+      expect(dialog.textContent).toContain('<img src=x')
+    })
+  })
+})

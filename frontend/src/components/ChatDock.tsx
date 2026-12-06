@@ -108,7 +108,7 @@ export function ChatDock({ open, onToggle, onClose, messages, pending, model, on
               Assistant
             </h2>
             <ModelSelect label="Model for the chat" value={model} onChange={onModel} />
-            <button type="button" className="icon-btn" aria-label="Close chat" onClick={onClose}>
+            <button type="button" className="icon-button" aria-label="Close chat" onClick={onClose}>
               <GlyphIcon name="close" size={16} />
             </button>
           </header>

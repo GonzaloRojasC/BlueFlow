@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import type { FlowNode } from '../flow/graph'
 import { NodeIcon } from './icons'
+import { ThoughtBubble } from './Thinking'
 
 gsap.registerPlugin(useGSAP)
 
@@ -46,6 +47,7 @@ export function FlowNodeView({ id, data }: NodeProps<FlowNode>) {
 
   return (
     <>
+      {data.agent && data.thought && <ThoughtBubble agent={data.agent} label={data.label} text={data.thought} />}
       <Handle id="in-left" type="target" position={Position.Left} />
       <Handle id="in-top" type="target" position={Position.Top} />
       <Handle id="in-bottom" type="target" position={Position.Bottom} />

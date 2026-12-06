@@ -73,3 +73,44 @@ describe('buildGraph', () => {
     expect(edges.find((e) => e.id === 'edge:detection->tool:mcp__detection__list_alerts')?.data?.pulse).toBe(2)
   })
 })
+
+describe('thinking bubble data', () => {
+  const agentNode = (state: Parameters<typeof buildGraph>[0], id: string) => buildGraph(state).nodes.find((n) => n.id === id)!
+
+  it('gives a running agent its latest text, cut with "..." when long', () => {
+    const long = 'Checking the failed SSH logins from 172.30.0.2 against the victim host and the previous hour. '.repeat(3)
+    const state = reduceAll(initialState, [ev('phase_started', { agent: 'triage' }), ev('agent_text', { agent: 'triage', text: long })])
+    const thought = agentNode(state, 'agent:triage').data.thought as string
+    expect(thought.endsWith('...')).toBe(true)
+    expect(thought.length).toBeLessThanOrEqual(100)
+    expect(thought.startsWith('Checking the failed SSH logins')).toBe(true)
+  })
+
+  it('shows the latest tool call when it came after the text, and only the first line of a text', () => {
+    const state = reduceAll(initialState, [
+      ev('phase_started', { agent: 'triage' }),
+      ev('agent_text', { agent: 'triage', text: 'line one\nline two' }),
+    ])
+    expect(agentNode(state, 'agent:triage').data.thought).toBe('line one...')
+    const next = reduceAll(state, [call('triage', 't1', 'wazuh', 'search_alerts')])
+    expect(agentNode(next, 'agent:triage').data.thought).toBe('Calling search_alerts...')
+  })
+
+  it('has no bubble when the agent is not running, has said nothing, or the node is not an agent', () => {
+    const idle = reduceAll(initialState, [ev('agent_text', { agent: 'triage', text: 'old thought' })])
+    expect(agentNode(idle, 'agent:triage').data.thought).toBeNull()
+    const quiet = reduceAll(initialState, [ev('phase_started', { agent: 'triage' })])
+    expect(agentNode(quiet, 'agent:triage').data.thought).toBeNull()
+    const done = reduceAll(initialState, [
+      ev('phase_started', { agent: 'triage' }),
+      ev('agent_text', { agent: 'triage', text: 'thinking' }),
+      ev('phase_finished', { agent: 'triage', ok: true, turns: 1, cost_usd: 0 }),
+    ])
+    expect(agentNode(done, 'agent:triage').data.thought).toBeNull()
+    expect(agentNode(done, 'gate:policy').data.thought).toBeUndefined()
+  })
+
+  it('tells each agent node which agent it is', () => {
+    expect(agentNode(initialState, 'agent:response').data.agent).toBe('response')
+  })
+})

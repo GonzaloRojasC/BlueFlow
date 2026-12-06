@@ -1,6 +1,8 @@
 import '@xyflow/react/dist/style.css'
 import { useState } from 'react'
 import { ChatDock } from './components/ChatDock'
+import { ThinkingSheet } from './components/Thinking'
+import { ThinkingContext } from './components/thinkingContext'
 import { FlowGraph } from './components/FlowGraph'
 import { GlyphIcon, Logo } from './components/icons'
 import { ApprovalPanel, EventLog, PhaseLane, RunControls, StatStrip } from './components/Panels'
@@ -25,6 +27,7 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
   const [chatOpen, setChatOpen] = useState(false)
   const [chatModel, setChatModel] = useState<ModelName>(DEFAULT_MODEL)
   const chatBusy = state.chat.pendingId !== null
+  const [thinkingAgent, setThinkingAgent] = useState<string | null>(null)
 
   const askChat = (message: string, approvalRequestId?: string) =>
     send({
@@ -78,7 +81,9 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
               </span>
             </header>
             <div className="topology__canvas">
-              <FlowGraph state={state} />
+              <ThinkingContext.Provider value={setThinkingAgent}>
+                <FlowGraph state={state} />
+              </ThinkingContext.Provider>
             </div>
           </main>
           <PhaseLane active={state.activePhase} run={state.run} />
@@ -92,6 +97,12 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
         </div>
       </div>
       <ReportSheet view={report} onClose={closeReport} />
+      <ThinkingSheet
+        agent={thinkingAgent}
+        items={thinkingAgent ? (state.activity[thinkingAgent] ?? []) : []}
+        running={thinkingAgent !== null && state.agents[thinkingAgent]?.status === 'running'}
+        onClose={() => setThinkingAgent(null)}
+      />
       <ChatDock
         open={chatOpen}
         onToggle={() => setChatOpen((open) => !open)}

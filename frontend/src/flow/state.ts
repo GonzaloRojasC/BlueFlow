@@ -1,5 +1,6 @@
 /** Pure reducer: backend events → what the UI shows (phase, agents, tools, approvals, log). */
 import type { PhaseId } from '../phases'
+import { type ActivityItem, MAX_ACTIVITY_TEXT, appendActivity, cap, compactJson } from './activity'
 import type { BlueFlowEvent } from './events'
 
 export const MAX_LOG = 300
@@ -94,6 +95,8 @@ export interface FlowState {
   pulses: Record<string, number>
   log: BlueFlowEvent[]
   chat: ChatState
+  /** Per agent: its latest sequence of messages, tool calls and results. */
+  activity: Record<string, ActivityItem[]>
 }
 
 const idleAgent = (): AgentState => ({ status: 'idle', runs: 0, turns: 0, costUsd: 0, lastError: null })
@@ -110,6 +113,7 @@ export const initialState: FlowState = {
   pulses: {},
   log: [],
   chat: { messages: [], pendingId: null },
+  activity: {},
 }
 
 /** Internal SDK tool that only submits the structured answer; not a security tool. */
@@ -329,10 +333,41 @@ function applyChat(state: FlowState, event: BlueFlowEvent): FlowState {
   return { ...state, chat: { messages: keep([...state.chat.messages, message]), pendingId: null } }
 }
 
+/** Keeps what each agent said and called, in order; a new run of the agent starts a new sequence. */
+function trackActivity(state: FlowState, event: BlueFlowEvent): FlowState {
+  const d = event.data
+  const agent = str(d.agent)
+  if (!agent) return state
+  const item = (kind: ActivityItem['kind'], text: string, detail: string | null = null, isError = false): FlowState => ({
+    ...state,
+    activity: appendActivity(state.activity, agent, { id: event.seq, kind, text: cap(text, MAX_ACTIVITY_TEXT), detail, isError }),
+  })
+  switch (event.kind) {
+    case 'phase_started':
+      return { ...state, activity: { ...state.activity, [agent]: [] } }
+    case 'agent_text': {
+      const text = str(d.text)
+      return text === null ? state : item('text', text)
+    }
+    case 'tool_call': {
+      const name = str(d.name) ?? str(d.tool)
+      const tool = str(d.tool)
+      if (!name || !tool || HIDDEN_TOOLS.has(tool)) return state
+      return item('tool', name, compactJson(d.input))
+    }
+    case 'tool_result': {
+      const content = str(d.content)
+      return content === null ? state : item('result', content, null, d.is_error === true)
+    }
+    default:
+      return state
+  }
+}
+
 export function reduce(state: FlowState, event: BlueFlowEvent): FlowState {
   if (event.seq <= state.lastSeq) return state
   if (CHAT_KINDS.has(event.kind)) return { ...applyChat(state, event), lastSeq: event.seq }
-  const next = apply(state, event)
+  const next = trackActivity(apply(state, event), event)
   const log = [...next.log, event]
   return { ...next, lastSeq: event.seq, log: log.length > MAX_LOG ? log.slice(log.length - MAX_LOG) : log }
 }
