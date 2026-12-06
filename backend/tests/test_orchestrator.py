@@ -273,3 +273,14 @@ def test_a_raising_gate_does_not_lose_the_run_report():
     (incident,) = report.incidents
     assert incident.phase is Phase.CLOSED
     assert any("gate crashed" in t.reason for t in incident.history)
+
+
+def test_a_raising_runner_is_a_failed_phase():
+    class Exploding:
+        async def run(self, agent, task):
+            raise RuntimeError("transport died")
+
+    orch, _ = orchestrator(Exploding())
+    report = asyncio.run(orch.handle(since_minutes=30))
+    assert "transport died" in report.error
+    assert report.runs[0].phase == "detection" and not report.runs[0].ok

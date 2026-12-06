@@ -13,15 +13,66 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from claude_agent_sdk import ClaudeAgentOptions, ResultMessage
+from claude_agent_sdk import (
+    AssistantMessage,
+    ClaudeAgentOptions,
+    ResultMessage,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+    UserMessage,
+)
 from claude_agent_sdk import query as sdk_query
 from pydantic import BaseModel
 
+from blueflow.events import EventBus
 from blueflow.phases import PhaseOutputError, parse_phase_output
 from blueflow.phases.agents import PhaseAgent
 
 QueryFn = Callable[..., AsyncIterator[Any]]
 Observer = Callable[[str, Any], None]
+
+
+def _result_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
+    return "" if content is None else str(content)
+
+
+def sdk_observer(bus: EventBus) -> Observer:
+    """Observer that turns SDK messages into ``agent_text``/``tool_call``/``tool_result`` events (T6.2)."""
+
+    def observe(agent: str, message: Any) -> None:
+        if isinstance(message, AssistantMessage):
+            for block in message.content:
+                if isinstance(block, TextBlock) and block.text.strip():
+                    bus.emit("agent_text", agent=agent, text=block.text)
+                elif isinstance(block, ToolUseBlock):
+                    parts = block.name.split("__")
+                    server, name = (parts[1], "__".join(parts[2:])) if len(parts) >= 3 and parts[0] == "mcp" else (None, block.name)
+                    bus.emit(
+                        "tool_call",
+                        agent=agent,
+                        tool_use_id=block.id,
+                        tool=block.name,
+                        server=server,
+                        name=name,
+                        input=block.input,
+                    )
+        elif isinstance(message, UserMessage) and isinstance(message.content, list):
+            for block in message.content:
+                if isinstance(block, ToolResultBlock):
+                    bus.emit(
+                        "tool_result",
+                        agent=agent,
+                        tool_use_id=block.tool_use_id,
+                        content=_result_text(block.content),
+                        is_error=bool(block.is_error),
+                    )
+
+    return observe
 
 
 @dataclass(frozen=True)

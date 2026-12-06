@@ -17,12 +17,15 @@ on to evidence; nothing an agent returns can skip a gate.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 
+from blueflow.events import EventBus
 from blueflow.orchestrator.runner import PhaseRun
 from blueflow.orchestrator.state import Incident, Phase
 from blueflow.phases import DetectionReport, IncidentCandidate, ResponsePlan, TriageAssessment
@@ -79,28 +82,45 @@ class Orchestrator:
         gate: ResponseGate,
         clock: Callable[[], datetime] = _utcnow,
         agents: dict[str, PhaseAgent] | None = None,
+        events: EventBus | None = None,
     ):
         self._runner = runner
         self._gate = gate
         self._clock = clock
         self._agents = agents or PHASE_AGENTS
+        self._events = events
 
     async def handle(self, since_minutes: int = 60) -> RunReport:
         report = RunReport(started_at=self._clock())
+        with self._scope(run_id=uuid.uuid4().hex[:12]):
+            self._emit("run_started", since_minutes=since_minutes)
+            await self._handle_run(report, since_minutes)
+            self._emit(
+                "run_finished",
+                error=report.error,
+                incidents=len(report.incidents),
+                total_cost_usd=report.total_cost_usd,
+            )
+        return report
+
+    async def _handle_run(self, report: RunReport, since_minutes: int) -> None:
         detection = await self._run(report, "detection", self._detection_task(since_minutes))
         report.detection = detection
         if not detection.ok:
             report.error = detection.error
-            return report
+            return
         assert isinstance(detection.output, DetectionReport)
         for candidate in detection.output.incidents[: self.MAX_INCIDENTS]:
             incident = Incident.open(candidate, at=self._clock())
             report.incidents.append(incident)
-            try:
-                await self._handle_incident(report, incident)
-            except Exception as exc:  # noqa: BLE001 - keep the report; finish the incident safely
-                self._recover(incident, f"orchestration error: {type(exc).__name__}: {exc}")
-        return report
+            with self._scope(incident_id=incident.id):
+                self._emit("incident_opened", title=candidate.title, candidate=candidate.model_dump())
+                for t in incident.history:
+                    self._emit_transition(t.source, t.target, t.reason)
+                try:
+                    await self._handle_incident(report, incident)
+                except Exception as exc:  # noqa: BLE001 - keep the report; finish the incident safely
+                    self._recover(incident, f"orchestration error: {type(exc).__name__}: {exc}")
 
     def _recover(self, incident: Incident, reason: str) -> None:
         """Walk an interrupted incident to closed through evidence and lessons."""
@@ -138,6 +158,8 @@ class Orchestrator:
         incident.plan = planning.output
         outcomes = await self._gate.run(planning.output, incident=incident.candidate.title)
         incident.outcomes = list(outcomes)
+        for outcome in outcomes:
+            self._emit("action_outcome", **outcome.as_dict())
 
         asked = [o for o in outcomes if o.approval is not None]
         executed = [o for o in outcomes if o.executed]
@@ -179,12 +201,38 @@ class Orchestrator:
     # --- helpers -------------------------------------------------------------------
 
     async def _run(self, report: RunReport, phase: str, task: str) -> PhaseRun:
-        run = await self._runner.run(self._agents[phase], task)
+        self._emit("phase_started", agent=phase)
+        try:
+            run = await self._runner.run(self._agents[phase], task)
+        except Exception as exc:  # noqa: BLE001 - a broken runner is a failed phase
+            run = PhaseRun(phase, error=f"{phase} runner failed: {type(exc).__name__}: {exc}")
         report.runs.append(run)
+        self._emit(
+            "phase_finished",
+            agent=phase,
+            ok=run.ok,
+            error=run.error,
+            turns=run.turns,
+            cost_usd=run.cost_usd,
+            denials=run.denials,
+            duration_ms=run.duration_ms,
+        )
         return run
 
     def _advance(self, incident: Incident, phase: Phase, reason: str) -> None:
+        source = incident.phase
         incident.advance(phase, reason=reason, at=self._clock())
+        self._emit_transition(source, phase, incident.history[-1].reason)
+
+    def _emit_transition(self, source: Phase, target: Phase, reason: str) -> None:
+        self._emit("transition", phase=target.value, **{"from": source.value, "to": target.value, "reason": reason})
+
+    def _emit(self, kind: str, **data: object) -> None:
+        if self._events is not None:
+            self._events.emit(kind, **data)
+
+    def _scope(self, **context: str) -> contextlib.AbstractContextManager[None]:
+        return self._events.scope(**context) if self._events is not None else contextlib.nullcontext()
 
     @staticmethod
     def _detection_task(since_minutes: int) -> str:

@@ -59,23 +59,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def _outcome(outcome: Any) -> dict[str, Any]:
-    return {
-        "action": outcome.action.model_dump(),
-        "verdict": outcome.decision.verdict,
-        "reasons": list(outcome.decision.reasons),
-        "final_verdict": outcome.final_decision.verdict if outcome.final_decision else None,
-        "approval": None
-        if outcome.approval is None
-        else {"approved": outcome.approval.approved, "approver": outcome.approval.approver, "reason": outcome.approval.reason},
-        "executed": outcome.executed,
-        "containment": None
-        if outcome.containment is None
-        else {"id": outcome.containment.id, "expires_at": outcome.containment.expires_at.isoformat()},
-        "error": outcome.error,
-    }
-
-
 def report_to_dict(report: RunReport) -> dict[str, Any]:
     """JSON-ready run report: phases with reasons, agent usage, gate outcomes (R6)."""
     return {
@@ -93,7 +76,7 @@ def report_to_dict(report: RunReport) -> dict[str, Any]:
                 "candidate": inc.candidate.model_dump(),
                 "triage": inc.triage.model_dump() if inc.triage else None,
                 "plan": inc.plan.model_dump() if inc.plan else None,
-                "outcomes": [_outcome(o) for o in inc.outcomes],
+                "outcomes": [o.as_dict() for o in inc.outcomes],
                 "history": [t.as_dict() for t in inc.history],
             }
             for inc in report.incidents

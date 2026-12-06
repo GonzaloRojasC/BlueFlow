@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from typing import Any
 
 from blueflow.phases import ProposedAction, ResponsePlan
 from blueflow.response.approval import ApprovalDecision, ApprovalRequest, Approver
@@ -38,6 +39,23 @@ class ActionOutcome:
     @property
     def executed(self) -> bool:
         return self.containment is not None
+
+    def as_dict(self) -> dict[str, Any]:
+        """JSON-ready record of every gate step for this action (R6)."""
+        return {
+            "action": self.action.model_dump(),
+            "verdict": self.decision.verdict,
+            "reasons": list(self.decision.reasons),
+            "final_verdict": self.final_decision.verdict if self.final_decision else None,
+            "approval": None
+            if self.approval is None
+            else {"approved": self.approval.approved, "approver": self.approval.approver, "reason": self.approval.reason},
+            "executed": self.executed,
+            "containment": None
+            if self.containment is None
+            else {"id": self.containment.id, "expires_at": self.containment.expires_at.isoformat()},
+            "error": self.error,
+        }
 
 
 class ResponseGate:
