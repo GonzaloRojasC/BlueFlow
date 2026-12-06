@@ -87,3 +87,10 @@ def test_history_is_a_readable_audit_trail():
     inc.advance(Phase.POLICY, reason="true positive, high", at=NOW)
     row = inc.history[-1].as_dict()
     assert row == {"from": "03_triage", "to": "04_policy", "reason": "true positive, high", "at": NOW.isoformat()}
+
+
+def test_detection_cannot_close_an_incident_without_evidence():
+    inc = incident()
+    inc.advance(Phase.DETECTION, reason="go back", at=NOW)
+    with pytest.raises(IllegalTransition):
+        inc.advance(Phase.CLOSED, reason="skip evidence", at=NOW)

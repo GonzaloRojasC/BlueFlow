@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from collections import deque
 from collections.abc import Callable
 from typing import Any, Protocol
 
@@ -20,6 +21,8 @@ class Expiring(Protocol):
 
 
 class ContainmentScheduler:
+    MAX_ERRORS = 100
+
     def __init__(
         self,
         manager: Expiring,
@@ -32,7 +35,7 @@ class ContainmentScheduler:
         self._interval = interval_seconds
         self._on_revert = on_revert
         self._task: asyncio.Task[None] | None = None
-        self.errors: list[str] = []
+        self.errors: deque[str] = deque(maxlen=self.MAX_ERRORS)
 
     @property
     def running(self) -> bool:

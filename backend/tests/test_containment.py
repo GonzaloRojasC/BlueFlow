@@ -237,3 +237,12 @@ def test_one_failing_revert_does_not_stop_the_sweep():
     clock.now += timedelta(minutes=5)
     swept = run(m.revert_expired())
     assert {c.id: c.status for c in swept} == {a.id: "revert_failed", b.id: "reverted"}
+
+
+def test_revert_all_undoes_every_active_containment():
+    runner = FakeRunner()
+    m = manager(runner)
+    run(m.apply(action("block_ip", "172.30.0.2")))
+    run(m.apply(action("monitor", "victim")))
+    reverted = run(m.revert_all(reason="shutdown"))
+    assert len(reverted) == 2 and m.active() == []

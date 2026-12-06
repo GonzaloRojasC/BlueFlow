@@ -24,6 +24,7 @@ from blueflow.phases import ProposedAction
 from blueflow.response.policy import PolicyConfig
 
 COMMAND_TIMEOUT_SECONDS = 30.0
+MAX_OUTPUT_CHARS = 1_000_000
 WAZUH_AGENT_PORTS = "1514,1515"
 _TAG = re.compile(r"^blueflow:([0-9a-f]{12})$")
 
@@ -59,7 +60,8 @@ async def subprocess_runner(argv: Sequence[str]) -> CommandResult:
         process.kill()
         await process.wait()
         return CommandResult(returncode=-1, output=f"timed out after {COMMAND_TIMEOUT_SECONDS:g} s")
-    return CommandResult(returncode=process.returncode or 0, output=output.decode("utf-8", "replace")[-500:])
+    # Full output (bounded): reconcile parses whole `iptables -S` listings.
+    return CommandResult(returncode=process.returncode or 0, output=output.decode("utf-8", "replace")[:MAX_OUTPUT_CHARS])
 
 
 @dataclass
@@ -130,7 +132,7 @@ class ContainmentManager:
             for apply_argv, revert_argv in steps:
                 result = await self._runner(apply_argv)
                 if result.returncode != 0:
-                    error = result.output.strip()
+                    error = result.output.strip()[-500:]
                     break
                 done.append(revert_argv)
         except Exception as exc:  # noqa: BLE001 - any runner failure must roll back
@@ -165,6 +167,10 @@ class ContainmentManager:
             containment.status = "reverted"
             containment.reverted_at = self._clock()
         return containment
+
+    async def revert_all(self, reason: str) -> list[Containment]:
+        """Undo every containment still in force (shutdown without waiting for expiry)."""
+        return [await self.revert(c.id, reason=reason) for c in self.active()]
 
     async def revert_expired(self) -> list[Containment]:
         now = self._clock()

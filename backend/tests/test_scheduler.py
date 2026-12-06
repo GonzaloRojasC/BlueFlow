@@ -149,3 +149,33 @@ def test_scheduler_keeps_running_after_a_failing_sweep():
     target, scheduler = asyncio.run(scenario())
     assert target.calls >= 2
     assert scheduler.errors and "boom" in scheduler.errors[0]
+
+
+# --- T5 verifier probes (B1, A3) -----------------------------------------------------
+
+
+def test_reconcile_sees_every_rule_of_a_long_listing_through_the_real_runner():
+    import sys
+
+    from blueflow.response.containment import subprocess_runner
+
+    lines = [f'-A INPUT -s 10.0.0.{i}/32 -m comment --comment "blueflow:{i:012x}" -j DROP' for i in range(1, 41)]
+    listing = asyncio.run(subprocess_runner([sys.executable, "-c", f"print({chr(10).join(lines)!r})"]))
+    assert len(listing.output) > 2000
+    assert sum("blueflow:" in line for line in listing.output.splitlines()) == 40
+
+
+def test_scheduler_error_log_is_bounded():
+    class AlwaysFails:
+        async def revert_expired(self):
+            raise RuntimeError("boom")
+
+    async def scenario():
+        scheduler = ContainmentScheduler(AlwaysFails(), interval_seconds=0.001)
+        scheduler.start()
+        await asyncio.sleep(0.3)
+        await scheduler.stop()
+        return scheduler
+
+    scheduler = asyncio.run(scenario())
+    assert 0 < len(scheduler.errors) <= ContainmentScheduler.MAX_ERRORS

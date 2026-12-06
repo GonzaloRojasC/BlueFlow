@@ -60,7 +60,10 @@ class PhaseRunner:
         try:
             async for message in self._query(prompt=task, options=self.options(agent)):
                 if self._on_message:
-                    self._on_message(agent.phase, message)
+                    try:
+                        self._on_message(agent.phase, message)
+                    except Exception:  # noqa: BLE001 - an observer must never break a phase
+                        pass
                 if isinstance(message, ResultMessage):
                     result = message
         except Exception as exc:  # noqa: BLE001 - SDK or CLI failure is a failed phase

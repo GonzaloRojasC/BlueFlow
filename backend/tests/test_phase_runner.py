@@ -145,3 +145,11 @@ def test_every_message_is_offered_to_the_observer():
     text = AssistantMessage(content=[TextBlock(text="thinking")], model="m")
     run(FakeQuery(text, result()), on_message=lambda phase, message: seen.append((phase, type(message).__name__)))
     assert seen == [("detection", "AssistantMessage"), ("detection", "ResultMessage")]
+
+
+def test_a_failing_observer_does_not_break_the_run():
+    def broken(phase, message):
+        raise RuntimeError("bus down")
+
+    phase_run = run(FakeQuery(result()), on_message=broken)
+    assert phase_run.ok

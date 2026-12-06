@@ -31,6 +31,9 @@ from blueflow.response import (
 )
 
 
+EXIT_POLL_SECONDS = 30.0
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="blueflow", description="BlueFlow defensive multi-agent response")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -42,6 +45,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         choices=("deny", "ask"),
         default="deny",
         help="deny: no human connected (default); ask: prompt on this terminal",
+    )
+    run.add_argument(
+        "--on-exit",
+        choices=("wait", "revert"),
+        default="wait",
+        help="wait: stay until every containment expires and is undone (default); revert: undo them now",
     )
     run.add_argument("--out", type=Path, default=Path("runs"), help="directory for the JSON run report")
     args = parser.parse_args(argv)
@@ -104,6 +113,15 @@ async def _ask_on_terminal(request: ApprovalRequest) -> ApprovalDecision:
     )
 
 
+async def finish(manager: Any, mode: str, poll_seconds: float = 30.0) -> None:
+    """Never leave containments behind a one-shot run: undo them now, or wait for expiry."""
+    if mode == "revert":
+        await manager.revert_all("blueflow run exited")
+        return
+    while manager.active():
+        await asyncio.sleep(poll_seconds)
+
+
 async def run_once(args: argparse.Namespace) -> dict[str, Any]:
     # Imported here so `--help` and the tests do not need the SDK transport or the lab.
     from blueflow.enrichment import CveEnricher
@@ -126,14 +144,19 @@ async def run_once(args: argparse.Namespace) -> dict[str, Any]:
     scheduler.start()
     try:
         report = await Orchestrator(PhaseRunner(servers, model=args.model), gate).handle(since_minutes=args.since)
+        applied = [
+            {"id": c.id, "action": c.action.action, "target": c.action.target, "expires_at": c.expires_at.isoformat()}
+            for c in containment.active()
+        ]
+        if applied:
+            print(f"{len(applied)} containment(s) in force; on exit: {args.on_exit}", file=sys.stderr)
+        await finish(containment, args.on_exit, poll_seconds=EXIT_POLL_SECONDS)
     finally:
         await scheduler.stop()
     result = report_to_dict(report)
     result["reconciled_orphan_rules"] = len(reconciled)
-    result["active_containments"] = [
-        {"id": c.id, "action": c.action.action, "target": c.action.target, "expires_at": c.expires_at.isoformat()}
-        for c in containment.active()
-    ]
+    result["containments_applied"] = applied
+    result["containments"] = [{"id": c.id, "status": c.status} for c in containment.records()]
     return result
 
 

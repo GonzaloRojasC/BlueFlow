@@ -51,3 +51,58 @@ def test_failed_run_report_carries_the_error():
     data = report_to_dict(report)
     assert "CLI not found" in data["error"]
     assert data["incidents"] == []
+
+
+# --- T5 verifier probe (B2): containments must not outlive a one-shot run silently ---
+
+
+class _Manager:
+    def __init__(self, active: int) -> None:
+        self._active = active
+        self.reverted: list[str] = []
+
+    def active(self):
+        return [object()] * self._active
+
+    async def revert(self, containment_id, reason):  # pragma: no cover - not used by revert_all
+        raise AssertionError
+
+    async def revert_all(self, reason):
+        self.reverted.append(reason)
+        self._active = 0
+        return []
+
+
+def test_on_exit_defaults_to_waiting_for_expiry():
+    assert parse_args(["run"]).on_exit == "wait"
+    assert parse_args(["run", "--on-exit", "revert"]).on_exit == "revert"
+
+
+def test_revert_on_exit_reverts_everything():
+    import asyncio
+
+    from blueflow.cli import finish
+
+    manager = _Manager(active=2)
+    asyncio.run(finish(manager, mode="revert", poll_seconds=0.001))
+    assert manager.reverted == ["blueflow run exited"]
+
+
+def test_wait_on_exit_returns_once_nothing_is_active():
+    import asyncio
+
+    from blueflow.cli import finish
+
+    manager = _Manager(active=1)
+
+    async def scenario():
+        async def expire_soon():
+            await asyncio.sleep(0.02)
+            manager._active = 0
+
+        task = asyncio.create_task(expire_soon())
+        await asyncio.wait_for(finish(manager, mode="wait", poll_seconds=0.005), timeout=1)
+        await task
+
+    asyncio.run(scenario())
+    assert manager.reverted == []

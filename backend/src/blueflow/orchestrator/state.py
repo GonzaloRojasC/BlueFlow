@@ -40,7 +40,7 @@ class Phase(StrEnum):
 TRANSITIONS: dict[Phase, frozenset[Phase]] = {
     Phase.SOURCES: frozenset({Phase.DETECTION}),
     # Detection again only through a triage go-back (re-detection of this incident).
-    Phase.DETECTION: frozenset({Phase.TRIAGE, Phase.CLOSED}),
+    Phase.DETECTION: frozenset({Phase.TRIAGE}),
     # Evidence directly when the incident is not a true positive.
     Phase.TRIAGE: frozenset({Phase.DETECTION, Phase.POLICY, Phase.EVIDENCE}),
     # Approval only for actions that need it; evidence when everything was denied.
