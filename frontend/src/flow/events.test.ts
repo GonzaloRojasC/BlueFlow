@@ -71,7 +71,8 @@ describe('dashboard messages', () => {
   const data = {
     generated_at: '2026-12-06T12:00:00+00:00',
     since_minutes: 60,
-    hosts: [{ name: 'victim', ip: '172.30.0.10', role: 'victim', alerts: 1, as_source: 0, vulnerabilities: 2 }],
+    hosts: [{ name: 'victim', ip: '172.30.0.10', role: 'monitored', alerts: 1, as_source: 0, vulnerabilities: 2 }],
+    hosts_hidden: 0,
     links: [{ source: '172.30.0.2', target: '172.30.0.10', port: 22, service: 'ssh', count: 4 }],
     alerts: {
       total: 1,
@@ -105,6 +106,7 @@ describe('dashboard messages', () => {
       'x',
       {},
       { ...data, hosts: 'nope' },
+      { ...data, hosts_hidden: '0' },
       { ...data, alerts: { ...data.alerts, total: '1' } },
       { ...data, alerts: { ...data.alerts, by_level: { low: 1 } } },
       { ...data, vulnerabilities: { ...data.vulnerabilities, enrichment: 'maybe' } },

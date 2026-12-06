@@ -580,14 +580,15 @@ describe('App', () => {
       generated_at: '2026-12-06T12:00:00+00:00',
       since_minutes: 60,
       hosts: [
-        { name: 'attacker', ip: '172.30.0.2', role: 'attacker', alerts: 1, as_source: 5, vulnerabilities: 0 },
-        { name: 'victim', ip: '172.30.0.10', role: 'victim', alerts: 5, as_source: 0, vulnerabilities: 3 },
-        { name: 'gateway', ip: '172.30.0.1', role: 'gateway', alerts: 0, as_source: 0, vulnerabilities: 0 },
-        { name: 'wazuh-manager', ip: null, role: 'manager', alerts: 0, as_source: 0, vulnerabilities: 0 },
+        { name: 'victim', ip: '172.30.0.10', role: 'monitored', alerts: 5, as_source: 0, vulnerabilities: 3 },
+        { name: '172.30.0.2', ip: '172.30.0.2', role: 'internal', alerts: 0, as_source: 5, vulnerabilities: 0 },
+        { name: '8.8.8.8', ip: '8.8.8.8', role: 'external', alerts: 0, as_source: 1, vulnerabilities: 0 },
+        { name: 'db01', ip: null, role: 'monitored', alerts: 0, as_source: 0, vulnerabilities: 2 },
       ],
+      hosts_hidden: 0,
       links: [
-        { source: '172.30.0.2', target: '172.30.0.10', port: 22, service: 'ssh', count: 4 },
-        { source: '10.0.0.9', target: '172.30.0.10', port: null, service: null, count: 1 },
+        { source: '172.30.0.2', target: 'victim', port: 22, service: 'ssh', count: 4 },
+        { source: '8.8.8.8', target: 'victim', port: null, service: null, count: 1 },
       ],
       alerts: {
         total: 6,
@@ -647,27 +648,53 @@ describe('App', () => {
       expect(screen.queryByRole('dialog', { name: 'Dashboard' })).toBeNull()
     })
 
-    it('draws the lab: the three hosts with their addresses and the manager without an invented one', () => {
+    it('draws the hosts found in the data, with their addresses and without inventing any', () => {
       const socket = renderApp()
       openDashboard()
       reply(socket)
-      const net = section('Lab network')
-      const diagram = within(net).getByRole('img', { name: /lab network/i })
-      for (const text of ['attacker', 'victim', 'gateway', 'wazuh-manager', '172.30.0.2', '172.30.0.10', '172.30.0.1']) {
+      const net = section('Network')
+      const diagram = within(net).getByRole('img', { name: /network diagram/i })
+      for (const text of ['victim', 'db01', '172.30.0.2', '172.30.0.10', '8.8.8.8']) {
         expect(within(diagram as unknown as HTMLElement).getAllByText(text).length).toBeGreaterThan(0)
       }
       const hosts = within(net).getAllByRole('listitem').map((li) => li.textContent ?? '')
-      expect(hosts.find((h) => h.includes('wazuh-manager'))).toMatch(/no fixed IP/)
-      expect(hosts.find((h) => h.includes('wazuh-manager'))).not.toMatch(/\d+\.\d+\.\d+\.\d+/)
+      expect(hosts.find((h) => h.includes('db01'))).toMatch(/no known IP/)
+      expect(hosts.find((h) => h.includes('db01'))).not.toMatch(/\d+\.\d+\.\d+\.\d+/)
+      expect(hosts.find((h) => h.includes('victim'))).toMatch(/monitored/)
+      expect(hosts.find((h) => h.includes('8.8.8.8'))).toMatch(/external/)
+      // Nothing from a fixed lab list shows up when the data has no such host.
+      expect(within(net).queryByText(/attacker|gateway|wazuh-manager/)).toBeNull()
     })
 
     it('lists the traffic seen between hosts, with ports and services', () => {
       const socket = renderApp()
       openDashboard()
       reply(socket)
-      const net = section('Lab network')
-      expect(within(net).getByText(/172\.30\.0\.2 → 172\.30\.0\.10/).parentElement).toHaveTextContent(/22 ssh.*4/)
-      expect(within(net).getByText(/10\.0\.0\.9 → 172\.30\.0\.10/)).toBeInTheDocument()
+      const net = section('Network')
+      expect(within(net).getByText(/172\.30\.0\.2 → victim/).parentElement).toHaveTextContent(/22 ssh.*4/)
+      expect(within(net).getByText(/8\.8\.8\.8 → victim/)).toBeInTheDocument()
+    })
+
+    it('keeps a hostile host name as text', () => {
+      const socket = renderApp()
+      openDashboard()
+      const hostile = '<img src=x onerror="alert(1)">'
+      reply(socket, { ...DATA, hosts: [{ name: hostile, ip: '10.0.0.5', role: 'internal', alerts: 1, as_source: 0, vulnerabilities: 0 }], links: [] })
+      const net = section('Network')
+      expect(within(net).getAllByText(hostile).length).toBeGreaterThan(0)
+      expect(net.querySelector('img')).toBeNull()
+    })
+
+    it('lays out any number of hosts, says when some were left out, and when there are none', () => {
+      const socket = renderApp()
+      openDashboard()
+      const many = Array.from({ length: 9 }, (_, i) => ({ name: `host-${i}`, ip: `10.0.0.${i + 1}`, role: 'internal', alerts: 1, as_source: 0, vulnerabilities: 0 }))
+      reply(socket, { ...DATA, hosts: many, hosts_hidden: 3, links: [{ source: 'host-0', target: 'host-8', port: 80, service: 'http', count: 2 }] })
+      const diagram = within(section('Network')).getByRole('img', { name: /network diagram/i })
+      for (const host of many) expect(within(diagram as unknown as HTMLElement).getAllByText(host.name).length).toBeGreaterThan(0)
+      expect(within(section('Network')).getByText(/3 more host/)).toBeInTheDocument()
+      reply(socket, { ...DATA, hosts: [], links: [] })
+      expect(within(section('Network')).getByText(/No hosts seen/)).toBeInTheDocument()
     })
 
     it('shows the indicators: alerts by level, rule, source and port, with the run cost of the last run', () => {

@@ -79,6 +79,7 @@ export interface DashboardData {
   generated_at: string
   since_minutes: number
   hosts: DashboardHost[]
+  hosts_hidden: number
   links: DashboardLink[]
   alerts: {
     total: number
@@ -186,7 +187,7 @@ function counts<K extends string>(value: unknown, keys: readonly K[]): Record<K,
 function asDashboard(value: unknown): DashboardData | null {
   if (!isRecord(value)) return null
   const { generated_at, since_minutes, alerts, vulnerabilities, errors } = value
-  if (!isStr(generated_at) || !isNum(since_minutes) || !isRecord(alerts) || !isRecord(vulnerabilities) || !isRecord(errors)) return null
+  if (!isStr(generated_at) || !isNum(since_minutes) || !isNum(value.hosts_hidden) || !isRecord(alerts) || !isRecord(vulnerabilities) || !isRecord(errors)) return null
 
   const hosts = rows(value.hosts, (r) =>
     isStr(r.name) && strOrNull(r.ip) && isStr(r.role) && isNum(r.alerts) && isNum(r.as_source) && isNum(r.vulnerabilities)
@@ -234,6 +235,7 @@ function asDashboard(value: unknown): DashboardData | null {
     generated_at,
     since_minutes,
     hosts,
+    hosts_hidden: value.hosts_hidden,
     links,
     alerts: { total: alerts.total, truncated: alerts.truncated, by_level: byLevel, by_rule: byRule, by_source: bySource, by_agent: byAgent, ports },
     vulnerabilities: {

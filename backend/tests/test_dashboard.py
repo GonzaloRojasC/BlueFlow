@@ -13,7 +13,7 @@ import pytest
 
 import blueflow.dashboard as dashboard_module
 from blueflow.alerts import Alert
-from blueflow.dashboard import LAB_HOSTS, build_dashboard
+from blueflow.dashboard import MAX_HOSTS, build_dashboard
 from blueflow.enrichment import CveEnrichment, EnrichmentUnavailableError, KevEntry
 from blueflow.events import EventBus
 from blueflow.phases import ProposedAction
@@ -134,31 +134,64 @@ def test_unknown_ports_have_no_service_and_missing_ports_are_skipped() -> None:
     assert data["ports"] == [{"port": 31337, "service": None, "count": 1}]
 
 
-def test_the_lab_hosts_are_always_there_with_their_counts() -> None:
+def test_hosts_come_from_the_data_not_from_a_fixed_list() -> None:
+    assert snapshot()["hosts"] == []
     data = snapshot(
-        [alert(1), alert(2, agent="attacker", agent_ip="172.30.0.2", src_ip=None, dest_ip=None, dest_port=None)],
-        vulns=[vuln("CVE-2024-0001"), vuln("CVE-2024-0002", agent="victim")],
+        [
+            alert(1),
+            alert(2, agent="attacker", agent_ip="172.30.0.2", src_ip=None, dest_ip=None, dest_port=None),
+            alert(3, src_ip="8.8.8.8"),
+        ],
+        vulns=[vuln("CVE-2024-0001"), vuln("CVE-2024-0002", agent="victim"), vuln("CVE-2024-0003", agent="db01")],
     )
     hosts = {h["name"]: h for h in data["hosts"]}
-    assert hosts["attacker"]["ip"] == "172.30.0.2"
-    assert hosts["victim"]["ip"] == "172.30.0.10"
-    assert hosts["gateway"]["ip"] == "172.30.0.1"
-    assert hosts["wazuh-manager"]["ip"] is None  # the compose file gives it no fixed address
-    assert [h["name"] for h in LAB_HOSTS] == ["attacker", "victim", "gateway", "wazuh-manager"]
-    assert hosts["victim"]["alerts"] == 1 and hosts["attacker"]["alerts"] == 1
-    assert hosts["attacker"]["as_source"] == 1
-    assert hosts["victim"]["vulnerabilities"] == 2 and hosts["attacker"]["vulnerabilities"] == 0
+    assert set(hosts) == {"victim", "attacker", "8.8.8.8", "db01"}
+    assert hosts["victim"] == {
+        "name": "victim",
+        "ip": "172.30.0.10",
+        "role": "monitored",
+        "alerts": 2,
+        "as_source": 0,
+        "vulnerabilities": 2,
+    }
+    assert hosts["attacker"]["role"] == "monitored" and hosts["attacker"]["as_source"] == 1  # alert 1 came from its IP
+    assert hosts["db01"]["ip"] is None and hosts["db01"]["vulnerabilities"] == 1  # known only from vulnerabilities
+    assert hosts["8.8.8.8"] == {"name": "8.8.8.8", "ip": "8.8.8.8", "role": "external", "alerts": 0, "as_source": 1, "vulnerabilities": 0}
+
+
+def test_an_address_that_is_not_an_agent_is_internal_or_external_by_its_range() -> None:
+    hosts = {h["name"]: h["role"] for h in snapshot([alert(1, src_ip="192.168.5.9"), alert(2, src_ip="203.0.114.7"), alert(3, src_ip="8.8.4.4")])["hosts"]}
+    assert hosts["192.168.5.9"] == "internal"
+    assert hosts["8.8.4.4"] == "external"
+
+
+def test_a_source_ip_that_belongs_to_an_agent_is_that_agent() -> None:
+    data = snapshot([alert(1), alert(2, agent="attacker", agent_ip="172.30.0.2", src_ip=None, dest_ip=None, dest_port=None)])
+    assert "172.30.0.2" not in {h["name"] for h in data["hosts"]}
+    assert {"source": "attacker", "target": "victim", "port": 22, "service": "ssh", "count": 1} in data["links"]
 
 
 def test_links_group_traffic_between_hosts() -> None:
     data = snapshot([alert(1), alert(2), alert(3, dest_port=80)])
     links = data["links"]
-    assert {"source": "172.30.0.2", "target": "172.30.0.10", "port": 22, "service": "ssh", "count": 2} in links
-    assert {"source": "172.30.0.2", "target": "172.30.0.10", "port": 80, "service": "http", "count": 1} in links
+    assert {"source": "172.30.0.2", "target": "victim", "port": 22, "service": "ssh", "count": 2} in links
+    assert {"source": "172.30.0.2", "target": "victim", "port": 80, "service": "http", "count": 1} in links
+
+
+def test_hosts_are_bounded_and_the_busiest_win() -> None:
+    alerts = [alert(i + 1, src_ip=f"10.1.{i // 250}.{i % 250 + 1}", dest_ip="10.9.9.9", agent_ip=None, agent="victim") for i in range(40)]
+    alerts += [alert(100 + i, src_ip="10.7.7.7", agent_ip=None, agent="victim") for i in range(5)]
+    data = snapshot(alerts, minutes=1440)
+    names = [h["name"] for h in data["hosts"]]
+    assert len(names) == MAX_HOSTS and data["hosts_hidden"] > 0
+    assert "10.7.7.7" in names and "victim" in names
+    kept = set(names)
+    assert all(link["source"] in kept and link["target"] in kept for link in data["links"])
 
 
 def test_alerts_without_a_source_ip_make_no_link() -> None:
     assert snapshot([alert(1, src_ip=None)])["links"] == []
+    assert snapshot()["hosts_hidden"] == 0
 
 
 def test_lists_are_bounded() -> None:

@@ -9,6 +9,7 @@ error note (no exception text, which could carry internals).
 
 from __future__ import annotations
 
+import ipaddress
 from collections import Counter
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -27,14 +28,7 @@ MAX_VULNERABILITIES = 200
 TOP = 8
 TOP_LINKS = 12
 TOP_CVES = 10
-
-# The lab of docker-compose: the Wazuh manager has no fixed address there, so none is invented.
-LAB_HOSTS: tuple[dict[str, str | None], ...] = (
-    {"name": "attacker", "ip": "172.30.0.2", "role": "attacker"},
-    {"name": "victim", "ip": "172.30.0.10", "role": "victim"},
-    {"name": "gateway", "ip": "172.30.0.1", "role": "gateway"},
-    {"name": "wazuh-manager", "ip": None, "role": "manager"},
-)
+MAX_HOSTS = 12
 
 # Closed table: a port without an entry is shown as a bare port, never guessed.
 SERVICES = {
@@ -98,36 +92,69 @@ def _alert_section(alerts: list[Alert]) -> dict[str, Any]:
     }
 
 
-def _links(alerts: list[Alert]) -> list[dict[str, Any]]:
-    counts: Counter[tuple[str, str, int | None]] = Counter()
-    for a in alerts:
-        target = a.dest_ip or a.agent_ip or a.agent
-        if a.src_ip and target:
-            counts[(a.src_ip, target, a.dest_port)] += 1
-    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0][0], item[0][1], item[0][2] or 0))[:TOP_LINKS]
-    return [
-        {"source": src, "target": dst, "port": port, "service": SERVICES.get(port) if port else None, "count": n}
-        for (src, dst, port), n in ranked
-    ]
+class _Network:
+    """Hosts and links found in the data: Wazuh agents by name, any other address by itself.
 
+    Nothing is predefined. An address that is some agent's IP is that agent; any other address
+    is "internal" or "external" by its range.
+    """
 
-def _hosts(alerts: list[Alert], vulns: list[Vulnerability]) -> list[dict[str, Any]]:
-    hosts = []
-    for lab in LAB_HOSTS:
-        name, ip = str(lab["name"]), lab["ip"]
+    def __init__(self, alerts: list[Alert], vulns: list[Vulnerability]):
+        self._ip_to_agent = {a.agent_ip: _clip(a.agent, 64) for a in alerts if a.agent and a.agent_ip}
+        self.hosts: dict[str, dict[str, Any]] = {}
+        for a in alerts:
+            if a.agent:
+                self._host(_clip(a.agent, 64), a.agent_ip, monitored=True)["alerts"] += 1
+            if a.src_ip:
+                self._host(self.key(a.src_ip))["as_source"] += 1
+            if a.dest_ip:
+                self._host(self.key(a.dest_ip))
+        for v in vulns:
+            if v.agent:
+                self._host(_clip(v.agent, 64), None, monitored=True)["vulnerabilities"] += 1
 
-        def is_host(a: Alert, name: str = name, ip: str | None = ip) -> bool:
-            return a.agent.lower() == name or (ip is not None and a.agent_ip == ip)
+    def key(self, ip: str) -> str:
+        return self._ip_to_agent.get(ip, ip)
 
-        hosts.append(
-            {
-                **lab,
-                "alerts": sum(1 for a in alerts if is_host(a)),
-                "as_source": sum(1 for a in alerts if ip is not None and a.src_ip == ip),
-                "vulnerabilities": sum(1 for v in vulns if v.agent.lower() == name),
-            }
+    def _host(self, name: str, ip: str | None = None, monitored: bool = False) -> dict[str, Any]:
+        host = self.hosts.get(name)
+        if host is None:
+            address = ip if monitored else ip or name
+            role = "monitored" if monitored else _range_role(name)
+            host = self.hosts[name] = {"name": name, "ip": address, "role": role, "alerts": 0, "as_source": 0, "vulnerabilities": 0}
+        elif monitored:
+            host["role"] = "monitored"
+            host["ip"] = host["ip"] or ip
+        return host
+
+    def ranked(self) -> tuple[list[dict[str, Any]], int]:
+        """The busiest hosts, most active first; the rest are only counted."""
+        ordered = sorted(
+            self.hosts.values(),
+            key=lambda h: (-(h["alerts"] + h["as_source"] + h["vulnerabilities"]), h["name"]),
         )
-    return hosts
+        return ordered[:MAX_HOSTS], max(0, len(ordered) - MAX_HOSTS)
+
+    def links(self, alerts: list[Alert], kept: set[str]) -> list[dict[str, Any]]:
+        counts: Counter[tuple[str, str, int | None]] = Counter()
+        for a in alerts:
+            target = self.key(a.dest_ip) if a.dest_ip else _clip(a.agent, 64) if a.agent else None
+            if a.src_ip and target:
+                source = self.key(a.src_ip)
+                if source in kept and target in kept:
+                    counts[(source, target, a.dest_port)] += 1
+        ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0][0], item[0][1], item[0][2] or 0))[:TOP_LINKS]
+        return [
+            {"source": src, "target": dst, "port": port, "service": SERVICES.get(port) if port else None, "count": n}
+            for (src, dst, port), n in ranked
+        ]
+
+
+def _range_role(address: str) -> str:
+    try:
+        return "internal" if ipaddress.ip_address(address).is_private else "external"
+    except ValueError:
+        return "external"
 
 
 async def _vulnerability_section(vulns: list[Vulnerability], enricher: Enricher) -> dict[str, Any]:
@@ -207,11 +234,14 @@ async def build_dashboard(
         active = [_containment(c) for c in containments()]
     except Exception as exc:  # noqa: BLE001
         active, errors["containments"] = [], f"containments failed ({type(exc).__name__})"
+    network = _Network(found, vulns)
+    hosts, hidden = network.ranked()
     return {
         "generated_at": now.isoformat(),
         "since_minutes": since_minutes,
-        "hosts": _hosts(found, vulns),
-        "links": _links(found),
+        "hosts": hosts,
+        "hosts_hidden": hidden,
+        "links": network.links(found, {h["name"] for h in hosts}),
         "alerts": _alert_section(found),
         "vulnerabilities": await _vulnerability_section(vulns, enricher),
         "containments": active,

@@ -13,8 +13,6 @@ const WINDOWS = [
   { minutes: 1440, label: 'Last 24 hours' },
 ]
 
-const MAX_EXTERNAL = 4
-
 // --- helpers -----------------------------------------------------------------------------
 
 function timeLeft(expiresAt: string, from: string): string {
@@ -46,51 +44,20 @@ interface Spot {
   role: string
 }
 
-const LAB_SPOTS: Record<string, { x: number; y: number }> = {
-  attacker: { x: 100, y: 150 },
-  victim: { x: 540, y: 150 },
-  gateway: { x: 320, y: 60 },
-  'wazuh-manager': { x: 320, y: 245 },
-}
-const EXTERNAL_SPOTS = [
-  { x: 100, y: 35 },
-  { x: 100, y: 265 },
-  { x: 540, y: 35 },
-  { x: 540, y: 265 },
-]
+const CENTRE = { x: 320, y: 150 }
+const RADIUS = { x: 235, y: 100 }
 
-/** Node for each lab host, plus the outside addresses that appear in the traffic (a few). */
-function layout(hosts: DashboardHost[], links: DashboardLink[]): { spots: Map<string, Spot>; hidden: number } {
-  const spots = new Map<string, Spot>()
-  const byKey = new Map<string, string>()
-  for (const host of hosts) {
-    const at = LAB_SPOTS[host.name] ?? { x: 320, y: 150 }
-    spots.set(host.name, { ...at, label: host.name, detail: host.ip ?? '', role: host.role })
-    byKey.set(host.name, host.name)
-    if (host.ip) byKey.set(host.ip, host.name)
-  }
-  let external = 0
-  const skipped = new Set<string>()
-  for (const link of links) {
-    for (const end of [link.source, link.target]) {
-      if (byKey.has(end)) continue
-      if (external >= MAX_EXTERNAL) {
-        skipped.add(end)
-        continue
-      }
-      const at = EXTERNAL_SPOTS[external]
-      external += 1
-      spots.set(end, { ...at, label: 'outside', detail: end, role: 'external' })
-      byKey.set(end, end)
-    }
-  }
-  // Resolve every address (or name) to its node key.
-  const resolved = new Map<string, Spot>()
-  for (const [key, node] of byKey) {
-    const spot = spots.get(node)
-    if (spot) resolved.set(key, spot)
-  }
-  return { spots: resolved, hidden: skipped.size }
+/** Puts the hosts on an ellipse (one host sits in the middle); nothing about the network is assumed. */
+function layout(hosts: DashboardHost[]): Map<string, Spot> {
+  const byKey = new Map<string, Spot>()
+  hosts.forEach((host, i) => {
+    const angle = -Math.PI / 2 + (2 * Math.PI * i) / hosts.length
+    const at = hosts.length === 1 ? CENTRE : { x: CENTRE.x + RADIUS.x * Math.cos(angle), y: CENTRE.y + RADIUS.y * Math.sin(angle) }
+    const spot: Spot = { ...at, label: host.name, detail: host.ip && host.ip !== host.name ? host.ip : '', role: host.role }
+    byKey.set(host.name, spot)
+    if (host.ip && !byKey.has(host.ip)) byKey.set(host.ip, spot)
+  })
+  return byKey
 }
 
 interface Pair {
@@ -127,12 +94,12 @@ function pairLabel(pair: Pair): string {
 }
 
 export function NetworkDiagram({ hosts, links }: { hosts: DashboardHost[]; links: DashboardLink[] }) {
-  const { spots, hidden } = layout(hosts, links)
+  const spots = layout(hosts)
   const nodes = [...new Set(spots.values())]
   const pairs = pairsOf(links, spots)
   const peak = Math.max(1, ...pairs.map((p) => p.count))
   return (
-    <svg className="netmap" viewBox="0 0 640 300" role="img" aria-label={`Lab network diagram with ${pairs.length} observed flow(s)`}>
+    <svg className="netmap" viewBox="0 0 640 300" role="img" aria-label={`Network diagram with ${nodes.length} host(s) and ${pairs.length} observed flow(s)`}>
       <defs>
         <marker id="netmap-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M0 0L10 5L0 10z" className="netmap__arrow" />
@@ -178,11 +145,6 @@ export function NetworkDiagram({ hosts, links }: { hosts: DashboardHost[]; links
           )}
         </g>
       ))}
-      {hidden > 0 && (
-        <text x={620} y={292} textAnchor="end" className="netmap__ip">
-          +{hidden} more outside address(es)
-        </text>
-      )}
     </svg>
   )
 }
@@ -216,19 +178,26 @@ function Panel({ title, icon, children }: { title: string; icon: 'pulse' | 'tool
 
 function NetworkPanel({ data }: { data: DashboardData }) {
   return (
-    <Panel title="Lab network" icon="orchestrator">
-      <NetworkDiagram hosts={data.hosts} links={data.links} />
-      <ul className="hostlist">
-        {data.hosts.map((host) => (
-          <li key={host.name}>
-            <strong>{host.name}</strong>
-            <span className="hostlist__ip">{host.ip ?? 'no fixed IP'}</span>
-            <span className="hostlist__meta">
-              {host.alerts} alert(s) · {host.as_source} as source · {host.vulnerabilities} vulnerabilities
-            </span>
-          </li>
-        ))}
-      </ul>
+    <Panel title="Network" icon="orchestrator">
+      {data.hosts.length === 0 ? (
+        <p className="card__empty">No hosts seen in this window.</p>
+      ) : (
+        <>
+          <NetworkDiagram hosts={data.hosts} links={data.links} />
+          {data.hosts_hidden > 0 && <p className="model-note">{data.hosts_hidden} more host(s) not drawn: showing the busiest ones.</p>}
+          <ul className="hostlist">
+            {data.hosts.map((host) => (
+              <li key={host.name}>
+                <strong>{host.name}</strong>
+                <span className="hostlist__ip">{host.ip ?? 'no known IP'}</span>
+                <span className="hostlist__meta">
+                  {host.role} · {host.alerts} alert(s) · {host.as_source} as source · {host.vulnerabilities} vulnerabilities
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {data.links.length === 0 ? (
         <p className="card__empty">No traffic between hosts in this window.</p>
       ) : (
@@ -412,7 +381,7 @@ interface DashboardWindowProps {
   onRefreshReports: () => void
 }
 
-/** Second window over the app: the lab, what the sources report and what is in force. Read-only. */
+/** Second window over the app: the hosts the sources report, what the sources report and what is in force. Read-only. */
 export function DashboardWindow({ open, view, run, reports, onClose, onRefresh, onOpenReport, onRefreshReports }: DashboardWindowProps) {
   const since = view?.since ?? 60
   const data = view?.data ?? null
@@ -421,7 +390,7 @@ export function DashboardWindow({ open, view, run, reports, onClose, onRefresh, 
       <header className="dash__bar">
         <div>
           <h2 className="dash__title">Operations dashboard</h2>
-          <p className="dash__sub">{data ? `Updated ${clock(data.generated_at)}` : 'Lab, alerts, vulnerabilities and containments'}</p>
+          <p className="dash__sub">{data ? `Updated ${clock(data.generated_at)}` : 'Network, alerts, vulnerabilities and containments'}</p>
         </div>
         <div className="dash__tools">
           <select className="model-select" aria-label="Window of alerts" value={since} onChange={(e) => onRefresh(Number(e.target.value))}>

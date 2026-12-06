@@ -1630,12 +1630,12 @@
   stroke-width: 2;
 }
 
-.netmap__node--attacker circle {
-  stroke: #f0566a;
+.netmap__node--monitored circle {
+  stroke: #f3a93c;
 }
 
-.netmap__node--victim circle {
-  stroke: #f3a93c;
+.netmap__node--internal circle {
+  stroke: rgba(94, 234, 212, 0.85);
 }
 
 .netmap__node--external circle {
