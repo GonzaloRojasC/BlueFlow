@@ -4,5 +4,7 @@ __version__ = "0.1.0"
 
 
 def main() -> None:
-    """CLI entry point. The orchestrator is wired in later tasks (T5)."""
-    print(f"BlueFlow {__version__}")
+    """CLI entry point (``blueflow run``)."""
+    from blueflow.cli import main as cli_main
+
+    raise SystemExit(cli_main())
