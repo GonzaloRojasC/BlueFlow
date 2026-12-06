@@ -10,6 +10,26 @@ BlueFlow links vulnerability exposure and event detection to a guarded response 
 
 The operator console talks to the service over a loopback WebSocket. The service runs the response cycle, asks Claude agents to detect, triage and propose, and lets the policy and a human decide. It reads alerts and vulnerabilities from the Wazuh indexer (read-only), enriches CVEs with the CISA KEV and FIRST EPSS feeds, and applies containments to the lab victim through `iptables` with an expiry. Logos belong to their owners and only identify the technologies.
 
+## Screenshots
+
+The operator console, captured from a real run against the lab (haiku model) unless noted.
+
+**Dashboard.** The network diagram is derived from the alerts seen in the window, with the active containment on the victim.
+
+![Dashboard with the data-derived network diagram, alert and vulnerability panels and the active containment](docs/screenshots/03-dashboard.png)
+
+**Human approval.** Actions the policy does not allow on its own (here, isolating a host) wait for the operator. This capture comes from a scripted demo run, because the real lab flow only proposes short blocks that the policy lets through.
+
+![Human approval card asking the operator to approve isolating the victim host](docs/screenshots/01-human-approval.png)
+
+**Ask BlueFlow.** A read-only chat that explains the current state of the run and its evidence; it cannot act.
+
+![Read-only chat answering what happened in the last run](docs/screenshots/04-chat.png)
+
+| Agent thinking (scripted demo run) | Incident report as a note (real run) |
+|---|---|
+| ![Triage agent sheet with its hypothesis and the tool it is calling](docs/screenshots/02-thinking.png) | ![Notification draft with the containment applied and the assessment](docs/screenshots/05-report.png) |
+
 ## Phases
 
 | # | Phase | Kind |
