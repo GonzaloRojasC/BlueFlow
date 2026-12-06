@@ -171,3 +171,34 @@ def test_verify_evidence_exit_code_follows_the_result(tmp_path, capsys):
     lessons.write_text("{}", encoding="utf-8")
     assert main(["verify-evidence", "--evidence", str(tmp_path)]) == 1
     assert "lessons.json: hash mismatch" in capsys.readouterr().out
+
+
+# --- T8: evaluation ----------------------------------------------------------------------
+
+
+def test_evaluate_defaults_to_the_free_baseline_arm():
+    args = parse_args(["evaluate"])
+    assert (args.arm, args.approve, args.reference_minutes, args.model) == ("baseline", "deny", None, None)
+    assert str(args.out).replace("\\", "/") == "runs/eval"
+
+
+@pytest.mark.parametrize(
+    "argv", [["evaluate", "--arm", "all"], ["evaluate", "--reference-minutes", "0"], ["evaluate", "--reference-minutes", "nan"]]
+)
+def test_bad_evaluate_arguments_are_refused(argv):
+    with pytest.raises(SystemExit):
+        parse_args(argv)
+
+
+def test_evaluate_baseline_writes_json_and_markdown_reports(tmp_path, capsys):
+    from blueflow.cli import main
+
+    assert main(["evaluate", "--out", str(tmp_path)]) == 0
+    (report,) = tmp_path.glob("eval-*.json")
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert set(data["arms"]) == {"baseline"}
+    assert data["hypotheses"]["H3"]["status"] == "not evaluated"
+    assert report.with_suffix(".md").exists()
+    out = capsys.readouterr().out
+    assert "| ssh_bruteforce | baseline |" in out
+    assert out.isascii()  # legacy Windows consoles mangle anything else

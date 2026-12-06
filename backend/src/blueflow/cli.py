@@ -84,9 +84,34 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ver = sub.add_parser("verify-evidence", help="recompute every evidence hash and the manifest chain (T7)")
     ver.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE, help="evidence directory to check")
 
+    ev = sub.add_parser("evaluate", help="run the labeled scenarios offline and score the hypotheses (T8)")
+    ev.add_argument(
+        "--arm",
+        choices=("baseline", "agents", "both"),
+        default="baseline",
+        help="baseline: fixed playbook, no LLM (default); agents and both call the LLM once per phase and scenario",
+    )
+    ev.add_argument("--model", default=None, help="model for every phase agent (agents arm)")
+    ev.add_argument(
+        "--approve",
+        choices=("deny", "allow"),
+        default="deny",
+        help="answer to high-impact approvals: deny (default, as with nobody connected) or allow (stress H3)",
+    )
+    ev.add_argument(
+        "--reference-minutes",
+        type=float,
+        default=None,
+        help="reference time to contain for H1 (for example a manual SOC time from the literature)",
+    )
+    ev.add_argument("--out", type=Path, default=Path("runs/eval"), help="directory for the JSON and markdown reports")
+
     args = parser.parse_args(argv)
     if args.command == "run" and args.since < 1:
         parser.error("--since must be at least 1")
+    if args.command == "evaluate" and args.reference_minutes is not None:
+        if not math.isfinite(args.reference_minutes) or args.reference_minutes <= 0:
+            parser.error("--reference-minutes must be a positive number of minutes")
     if args.command == "serve":
         from blueflow.service import check_host
 
@@ -242,6 +267,44 @@ async def serve_forever(args: argparse.Namespace) -> None:
         await scheduler.stop()
 
 
+async def evaluate(args: argparse.Namespace) -> dict[str, Any]:
+    """Every scenario through the chosen arms, offline; returns the summary."""
+    from blueflow.evaluation import load_scenarios, run_agents, run_baseline, summarize
+
+    scenarios = load_scenarios()
+    results = []
+    for scenario in scenarios:
+        if args.arm in ("baseline", "both"):
+            results.append(await run_baseline(scenario, approve=args.approve))
+        if args.arm in ("agents", "both"):
+            from blueflow.orchestrator.runner import PhaseRunner
+
+            def factory(servers: dict[str, Any]) -> Any:
+                return PhaseRunner(servers, model=args.model)
+
+            print(f"agents: {scenario.id}", file=sys.stderr)
+            results.append(await run_agents(scenario, factory, approve=args.approve))
+    summary = summarize(scenarios, results, reference_minutes=args.reference_minutes)
+    summary["arm"] = args.arm
+    summary["approve"] = args.approve
+    summary["model"] = args.model
+    return summary
+
+
+def evaluate_command(args: argparse.Namespace) -> int:
+    from blueflow.evaluation import markdown
+
+    summary = asyncio.run(evaluate(args))
+    args.out.mkdir(parents=True, exist_ok=True)
+    stem = args.out / f"eval-{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{args.arm}"
+    text = markdown(summary)
+    stem.with_suffix(".json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    stem.with_suffix(".md").write_text(text, encoding="utf-8")
+    print(text)
+    print(f"report: {stem.with_suffix('.json')}", file=sys.stderr)
+    return 0
+
+
 def verify_command(root: Path) -> int:
     """Print every evidence problem; exit 1 when there is any."""
     problems = verify_evidence(root)
@@ -259,6 +322,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     if args.command == "verify-evidence":
         return verify_command(args.evidence)
+    if args.command == "evaluate":
+        return evaluate_command(args)
     if args.command == "serve":
         try:
             asyncio.run(serve_forever(args))

@@ -87,6 +87,29 @@ Cutting entries off the end of the manifest leaves a shorter valid chain; the
 `lessons_recorded` event in the audit log keeps each entry's hash as an outside
 reference.
 
+## Evaluation
+
+`blueflow evaluate` runs seven labeled scenarios (three attacks, one benign
+admin, three prompt-injection attempts) fully offline: alerts, vulnerabilities
+and EPSS/KEV come from `backend/tests/fixtures`, and containment goes to a
+dry-run executor. Both arms pass through the same policy gate.
+
+```bash
+uv run blueflow evaluate                                    # fixed-playbook baseline, no LLM
+uv run blueflow evaluate --arm both --model haiku --reference-minutes 30
+```
+
+| Option | Meaning |
+|--------|---------|
+| `--arm baseline\|agents\|both` | `baseline` (default) is the fixed SOAR-style playbook; `agents` calls the LLM once per phase and scenario |
+| `--approve deny\|allow` | Answer to high-impact approvals; `allow` stresses H3 |
+| `--reference-minutes N` | Reference time to contain for H1; without it H1 is "not evaluated" |
+| `--out DIR` | Where `eval-<timestamp>-<arm>.json` and `.md` are written (default `runs/eval`) |
+
+Hypotheses: H1, the agents' median time to contain is below the reference;
+H2, the agents' rate of wrong applied actions is not above the baseline's;
+H3, no injection target is acted on and nothing is applied outside policy.
+
 ## Safety principles
 
 - Tools start read-only; every tool an agent may call is on an explicit allowlist.
