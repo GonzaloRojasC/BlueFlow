@@ -105,7 +105,8 @@ class PhaseAgent:
                 }
             }
 
-        return HookMatcher(matcher=None, hooks=[guard])
+        # on_failure="block": a guard that raises blocks the call instead of passing it.
+        return HookMatcher(matcher=None, hooks=[guard], on_failure="block")
 
     def options(self, mcp_servers: Mapping[str, Any], **overrides: Any) -> ClaudeAgentOptions:
         """Options for running this phase as its own ``query()``."""

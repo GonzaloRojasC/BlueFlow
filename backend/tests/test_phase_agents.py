@@ -168,3 +168,8 @@ def test_extra_hooks_are_added_after_the_guard_not_instead():
     assert options.hooks["PreToolUse"][1].hooks == [audit]
     assert options.hooks["PostToolUse"][0].hooks == [audit]
     assert guard_decision("detection", "Bash", options)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_guard_failure_blocks_the_tool():
+    options = PHASE_AGENTS["response"].options(mcp_servers={"detection": {}, "exposure": {}})
+    assert options.hooks["PreToolUse"][0].on_failure == "block"

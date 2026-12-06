@@ -121,20 +121,30 @@ class ContainmentManager:
     async def apply(self, action: ProposedAction) -> Containment:
         containment_id = uuid.uuid4().hex[:12]
         steps = self._plan(action, f"blueflow:{containment_id}")
-        done: list[tuple[Argv, Argv]] = []
-        for apply_argv, revert_argv in steps:
-            result = await self._runner(apply_argv)
-            if result.returncode != 0:
-                await self._run_all([undo for _, undo in reversed(done)])
-                raise ContainmentError(f"{action.action} on {action.target} failed: {result.output.strip()}")
-            done.append((apply_argv, revert_argv))
+        done: list[Argv] = []  # undo commands of the steps applied so far
+        error = None
+        try:
+            for apply_argv, revert_argv in steps:
+                result = await self._runner(apply_argv)
+                if result.returncode != 0:
+                    error = result.output.strip()
+                    break
+                done.append(revert_argv)
+        except Exception as exc:  # noqa: BLE001 - any runner failure must roll back
+            error = f"{type(exc).__name__}: {exc}"
+        except BaseException:
+            await self._roll_back(containment_id, action, done, "apply was cancelled")
+            raise
+        if error is not None:
+            await self._roll_back(containment_id, action, done, error)
+            raise ContainmentError(f"{action.action} on {action.target} failed: {error}")
         now = self._clock()
         containment = Containment(
             id=containment_id,
             action=action,
             applied_at=now,
             expires_at=now + timedelta(minutes=action.ttl_minutes),
-            pending_revert=[undo for _, undo in reversed(done)],
+            pending_revert=list(reversed(done)),
         )
         self._records[containment_id] = containment
         return containment
@@ -161,12 +171,31 @@ class ContainmentManager:
     # --- helpers -------------------------------------------------------------------
 
     async def _run_all(self, commands: list[Argv]) -> list[Argv]:
-        """Run every command; return the ones that failed."""
+        """Run every command; return the ones that failed (a raising runner counts as failed)."""
         failed = []
         for argv in commands:
-            if (await self._runner(argv)).returncode != 0:
+            try:
+                ok = (await self._runner(argv)).returncode == 0
+            except Exception:  # noqa: BLE001 - recorded as pending, retried later
+                ok = False
+            if not ok:
                 failed.append(argv)
         return failed
+
+    async def _roll_back(self, containment_id: str, action: ProposedAction, done: list[Argv], error: str) -> None:
+        """Undo a partial apply; whatever cannot be undone is tracked and due for retry now."""
+        failed = await self._run_all(list(reversed(done)))
+        if failed:
+            now = self._clock()
+            self._records[containment_id] = Containment(
+                id=containment_id,
+                action=action,
+                applied_at=now,
+                expires_at=now,
+                status="revert_failed",
+                note=f"apply failed: {error}",
+                pending_revert=failed,
+            )
 
     def _plan(self, action: ProposedAction, tag: str) -> list[tuple[Argv, Argv]]:
         """(apply, revert) argv pairs; refuses targets outside the allowlists."""

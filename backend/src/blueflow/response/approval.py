@@ -40,6 +40,11 @@ class ApprovalDecision:
     reason: str
     decided_at: datetime
 
+    def __post_init__(self) -> None:
+        # Fail closed on sloppy approvers: "no", "false" or 1 must never read as a yes.
+        if type(self.approved) is not bool:
+            raise TypeError(f"approved must be a bool, not {type(self.approved).__name__}")
+
 
 class Approver(Protocol):
     async def decide(self, request: ApprovalRequest) -> ApprovalDecision: ...

@@ -96,3 +96,12 @@ def test_timeout_must_be_positive():
 
     with pytest.raises(ValueError):
         CallbackApprover(human, timeout_seconds=0)
+
+
+# --- T4 verifier probes (B2) -------------------------------------------------------
+
+
+@pytest.mark.parametrize("approved", ["no", "false", 1, None])
+def test_approval_decision_accepts_only_a_real_bool(approved):
+    with pytest.raises(TypeError):
+        ApprovalDecision(approved=approved, approver="h", reason="r", decided_at=NOW)

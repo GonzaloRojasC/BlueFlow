@@ -171,3 +171,69 @@ def test_records_keep_the_history():
     (record,) = m.records()
     assert record.status == "reverted"
     assert record.note == "analyst said so"
+
+
+# --- T4 verifier probes (B1, A1, A8) ---------------------------------------------
+
+
+class RaisingRunner(FakeRunner):
+    """Raises OSError on the calls whose index is in ``raise_at``; fails undo (-D) if asked."""
+
+    def __init__(self, raise_at: set[int], fail_undo: bool = False) -> None:
+        super().__init__()
+        self.raise_at = raise_at
+        self.fail_undo = fail_undo
+
+    async def __call__(self, argv):
+        self.calls.append(list(argv))
+        if len(self.calls) - 1 in self.raise_at:
+            raise OSError("docker went away")
+        if self.fail_undo and "-D" in argv:
+            return CommandResult(returncode=1, output="undo failed")
+        return CommandResult(returncode=0, output="")
+
+
+def test_runner_exception_during_apply_rolls_back_and_reports():
+    runner = RaisingRunner(raise_at={3})
+    m = manager(runner)
+    with pytest.raises(ContainmentError, match="OSError"):
+        run(m.apply(action("isolate_host", "victim")))
+    applied = runner.calls[:3]
+    assert runner.calls[4:] == [[a if a != "-I" else "-D" for a in call] for call in reversed(applied)]
+    assert m.active() == []
+
+
+def test_failed_rollback_leaves_a_tracked_containment_to_retry():
+    runner = RaisingRunner(raise_at={3}, fail_undo=True)
+    m = manager(runner)
+    with pytest.raises(ContainmentError):
+        run(m.apply(action("isolate_host", "victim")))
+    (leftover,) = m.active()
+    assert leftover.status == "revert_failed"
+    assert len(leftover.pending_revert) == 3
+    assert leftover.expires_at <= leftover.applied_at  # due now: the next sweep retries it
+
+
+def test_runner_exception_during_revert_only_retries_what_did_not_succeed():
+    runner = RaisingRunner(raise_at=set())
+    m = manager(runner)
+    c = run(m.apply(action("isolate_host", "victim")))
+    runner.raise_at = {len(runner.calls) + 2}  # the 3rd undo raises
+    first = run(m.revert(c.id, reason="x"))
+    assert first.status == "revert_failed"
+    assert len(first.pending_revert) == 1
+    before = len(runner.calls)
+    second = run(m.revert(c.id, reason="retry"))
+    assert second.status == "reverted"
+    assert len(runner.calls) - before == 1
+
+
+def test_one_failing_revert_does_not_stop_the_sweep():
+    runner, clock = RaisingRunner(raise_at=set()), Clock()
+    m = manager(runner, clock)
+    a = run(m.apply(action("block_ip", "172.30.0.2", ttl=5)))
+    b = run(m.apply(action("block_ip", "172.30.0.3", ttl=5)))
+    runner.raise_at = {len(runner.calls)}  # first undo of the sweep raises
+    clock.now += timedelta(minutes=5)
+    swept = run(m.revert_expired())
+    assert {c.id: c.status for c in swept} == {a.id: "revert_failed", b.id: "reverted"}

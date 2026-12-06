@@ -115,3 +115,18 @@ def test_evaluation_alone_does_not_consume_the_rate_limit(engine: PolicyEngine):
 def test_decision_records_the_action_it_judged(engine: PolicyEngine):
     proposed = action("block_ip", "172.30.0.2")
     assert engine.evaluate(proposed).action == proposed
+
+
+# --- T4 verifier probes (A4): the policy stands on its own, even without the schema ---
+
+
+@pytest.mark.parametrize("target", ["2001:db8::1%x", "172.030.0.10", "-s", "10.0.0.0/8", ""])
+def test_malformed_ip_targets_are_denied_not_raised(engine: PolicyEngine, target: str):
+    bad = ProposedAction.model_construct(action="block_ip", target=target, ttl_minutes=10, justification="t")
+    assert engine.evaluate(bad).verdict == "deny"
+
+
+@pytest.mark.parametrize("ttl", [0, -5])
+def test_non_positive_ttl_is_denied(engine: PolicyEngine, ttl: int):
+    bad = ProposedAction.model_construct(action="block_ip", target="172.30.0.2", ttl_minutes=ttl, justification="t")
+    assert engine.evaluate(bad).verdict == "deny"

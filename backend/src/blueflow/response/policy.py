@@ -99,6 +99,7 @@ class PolicyEngine:
 
     def evaluate(self, action: ProposedAction) -> PolicyDecision:
         """Judge one proposal; does not count against the rate limit."""
+        # The policy stands on its own: it re-checks what the schema already enforces.
         denials = self._target_denials(action) + self._ttl_denials(action) + self._rate_denials()
         if denials:
             return PolicyDecision(action, "deny", tuple(denials))
@@ -117,6 +118,12 @@ class PolicyEngine:
 
     def _target_denials(self, action: ProposedAction) -> list[str]:
         if action.action == "block_ip":
+            try:
+                parsed = ipaddress.ip_address(action.target)
+            except ValueError:
+                return [f"{action.target!r} is not a plain IP address"]
+            if getattr(parsed, "scope_id", None) is not None or str(parsed) != action.target:
+                return [f"{action.target!r} is not a canonical IP address"]
             ip = _canonical(action.target)
             protected = {_canonical(address) for address in self._config.protected_ips}
             if ip in protected:
@@ -133,6 +140,8 @@ class PolicyEngine:
 
     def _ttl_denials(self, action: ProposedAction) -> list[str]:
         cap = self._config.max_ttl_minutes.get(action.action, 0)
+        if action.ttl_minutes < 1:
+            return [f"TTL {action.ttl_minutes} min is not positive"]
         if action.ttl_minutes > cap:
             return [f"TTL {action.ttl_minutes} min exceeds the {cap} min cap for {action.action}"]
         return []

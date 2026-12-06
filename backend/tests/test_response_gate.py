@@ -159,3 +159,60 @@ def test_expired_containments_are_reverted_through_the_gate():
     reverted = asyncio.run(g.revert_expired())
     assert len(reverted) == 1 and reverted[0].status == "reverted"
     assert runner.calls[1][4] == "-D"
+
+
+# --- T4 verifier probes (B1, B2, A2) -------------------------------------------------
+
+
+def test_truthy_non_bool_approval_never_executes():
+    class Sloppy:
+        async def decide(self, request):
+            return type("Fake", (), {"approved": "no", "approver": "h", "reason": "r", "decided_at": NOW})()
+
+    g, runner = gate(approver=Sloppy())
+    (outcome,) = run(g, plan(("disable_user", "lab", 30)))
+    assert not outcome.executed
+    assert runner.calls == []
+
+
+def test_runner_exception_is_reported_and_the_plan_continues():
+    class Flaky(FakeRunner):
+        async def __call__(self, argv):
+            self.calls.append(list(argv))
+            if len(self.calls) == 1:
+                raise OSError("docker went away")
+            return CommandResult(returncode=0, output="")
+
+    g, runner = gate(runner=Flaky())
+    first, second = run(g, plan(("block_ip", "172.30.0.2", 30), ("block_ip", "172.30.0.3", 30)))
+    assert not first.executed and "OSError" in first.error
+    assert second.executed
+
+
+def test_approver_failure_is_reported_and_the_plan_continues():
+    class Broken:
+        async def decide(self, request):
+            raise RuntimeError("UI crashed")
+
+    g, runner = gate(approver=Broken())
+    first, second = run(g, plan(("disable_user", "lab", 30), ("block_ip", "172.30.0.2", 30)))
+    assert not first.executed and "RuntimeError" in first.error
+    assert second.executed
+
+
+def test_concurrent_plans_respect_the_rate_limit_and_duplicates():
+    class Slow(FakeRunner):
+        async def __call__(self, argv):
+            await asyncio.sleep(0.01)
+            return await super().__call__(argv)
+
+    g, runner = gate(runner=Slow())
+
+    async def many():
+        plans = [plan(("block_ip", f"172.30.0.{i}", 10)) for i in range(2, 14)]
+        plans += [plan(("block_ip", "172.30.0.200", 10))] * 3
+        return await asyncio.gather(*(g.run(p, incident=INCIDENT) for p in plans))
+
+    outcomes = [o for result in asyncio.run(many()) for o in result]
+    assert sum(o.executed for o in outcomes) == 5
+    assert len(runner.calls) == 5

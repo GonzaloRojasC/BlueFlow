@@ -10,10 +10,13 @@ For each proposed action, in order:
 
 Every step's result is kept in an ``ActionOutcome`` for the audit log (R6).
 Failures are reported, never raised, so one bad action does not stop the rest.
+Steps 3-5 hold a lock, so concurrent plans cannot exceed the rate limit or
+apply the same containment twice; waiting for a human does not hold it.
 """
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 from blueflow.phases import ProposedAction, ResponsePlan
@@ -42,6 +45,7 @@ class ResponseGate:
         self.policy = policy
         self.approver = approver
         self.containment = containment
+        self._lock = asyncio.Lock()
 
     async def run(self, plan: ResponsePlan, incident: str) -> list[ActionOutcome]:
         return [await self._handle(action, incident) for action in plan.actions]
@@ -55,25 +59,31 @@ class ResponseGate:
             return ActionOutcome(action, decision, final_decision=decision)
 
         approval = None
-        final = decision
         if decision.verdict == "needs_approval":
-            approval = await self.approver.decide(ApprovalRequest(incident=incident, decision=decision))
-            if not approval.approved:
+            try:
+                approval = await self.approver.decide(ApprovalRequest(incident=incident, decision=decision))
+            except Exception as exc:  # noqa: BLE001 - a broken approver is a no
+                error = f"approver failed: {type(exc).__name__}"
+                return ActionOutcome(action, decision, final_decision=decision, error=error)
+            # Only an explicit, real True approves (fail closed on anything else).
+            if getattr(approval, "approved", None) is not True:
                 return ActionOutcome(action, decision, approval, final_decision=decision)
+
+        async with self._lock:
             final = self.policy.evaluate(action)
             if final.verdict == "deny":
                 return ActionOutcome(action, decision, approval, final_decision=final)
-
-        if self._already_active(action):
-            return ActionOutcome(
-                action, decision, approval, final, error=f"{action.action} on {action.target} is already active"
-            )
-        try:
-            containment = await self.containment.apply(action)
-        except ContainmentError as exc:
-            return ActionOutcome(action, decision, approval, final, error=str(exc))
-        self.policy.record_execution()
-        return ActionOutcome(action, decision, approval, final, containment=containment)
+            if self._already_active(action):
+                return ActionOutcome(
+                    action, decision, approval, final, error=f"{action.action} on {action.target} is already active"
+                )
+            try:
+                containment = await self.containment.apply(action)
+            except Exception as exc:  # noqa: BLE001 - reported in the outcome, the plan goes on
+                message = str(exc) if isinstance(exc, ContainmentError) else f"{type(exc).__name__}: {exc}"
+                return ActionOutcome(action, decision, approval, final, error=message)
+            self.policy.record_execution()
+            return ActionOutcome(action, decision, approval, final, containment=containment)
 
     def _already_active(self, action: ProposedAction) -> bool:
         return any(
