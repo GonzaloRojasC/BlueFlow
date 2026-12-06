@@ -4,7 +4,9 @@ import { clip, describe } from '../flow/describe'
 import type { BlueFlowEvent } from '../flow/events'
 import type { PendingApproval, RunState, ToolState } from '../flow/state'
 import type { ConnectionStatus } from '../flow/useEventStream'
+import { DEFAULT_MODEL, type ModelName } from '../models'
 import { GlyphIcon } from './icons'
+import { ModelNote, ModelSelect } from './ModelSelect'
 
 const TICKS = 120
 /** Distance of the phase bubbles from the ring's centre, as a share of its size. */
@@ -115,11 +117,12 @@ interface RunControlsProps {
   status: ConnectionStatus
   run: RunState | null
   lastError: string | null
-  onRun: (sinceMinutes: number) => void
+  onRun: (sinceMinutes: number, model: ModelName) => void
 }
 
 export function RunControls({ status, run, lastError, onRun }: RunControlsProps) {
   const [since, setSince] = useState(30)
+  const [model, setModel] = useState<ModelName>(DEFAULT_MODEL)
   const busy = run?.status === 'running'
   const valid = Number.isInteger(since) && since >= 1 && since <= 1440
   return (
@@ -141,13 +144,21 @@ export function RunControls({ status, run, lastError, onRun }: RunControlsProps)
           />{' '}
           min
         </label>
-        <button type="button" className="btn-primary" disabled={status !== 'open' || busy || !valid} onClick={() => onRun(since)}>
+        <ModelSelect label="Model for the agents" value={model} onChange={setModel} />
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={status !== 'open' || busy || !valid}
+          onClick={() => onRun(since, model)}
+        >
           {busy ? 'Running…' : 'Run'}
         </button>
       </div>
+      <ModelNote model={model} />
       {run && run.status !== 'running' && (
         <span className="run-summary">
           last run {run.status}
+          {run.model ? ` (${run.model})` : ''}
           {run.status === 'finished' ? `: ${run.incidents} incident(s), $${run.costUsd.toFixed(3)}` : ''}
         </span>
       )}

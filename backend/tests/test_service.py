@@ -27,7 +27,7 @@ def service(run=None, timeout=5.0):
     bus = EventBus()
     approvals = UiApprovals(bus)
 
-    async def default_run(since_minutes):
+    async def default_run(since_minutes, model=None):
         bus.emit("run_started", since_minutes=since_minutes)
 
     svc = BlueFlowService(bus, run=run or default_run, approvals=approvals)
@@ -117,7 +117,7 @@ def test_a_run_request_starts_one_run_at_a_time():
     release = asyncio.Event()
     calls = []
 
-    async def slow_run(since_minutes):
+    async def slow_run(since_minutes, model=None):
         calls.append(since_minutes)
         started.set()
         await release.wait()
@@ -142,7 +142,7 @@ def test_a_run_request_starts_one_run_at_a_time():
 
 
 def test_a_failing_run_is_reported_as_an_event():
-    async def broken(since_minutes):
+    async def broken(since_minutes, model=None):
         raise RuntimeError("indexer down")
 
     bus, _, svc, _ = service(run=broken)

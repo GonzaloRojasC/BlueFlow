@@ -153,6 +153,31 @@
   outline-offset: 1px;
 }
 
+.model-select {
+  max-width: 190px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f4f7f8;
+  font: inherit;
+  color: var(--ink);
+}
+
+.model-select:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 1px;
+}
+
+.model-note {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #fff3de;
+  color: #8a5a0c;
+  font-size: 0.82rem;
+  max-width: 360px;
+}
+
 .btn-primary,
 .btn-danger {
   border: 0;

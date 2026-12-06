@@ -98,7 +98,38 @@ describe('App', () => {
     const socket = renderApp()
     fireEvent.change(screen.getByLabelText('Minutes of alerts'), { target: { value: '15' } })
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))
-    expect(socket.sent).toEqual([{ type: 'run', since_minutes: 15 }])
+    expect(socket.sent).toEqual([{ type: 'run', since_minutes: 15, model: 'haiku' }])
+  })
+
+  it('offers exactly haiku, sonnet and opus, with haiku selected', () => {
+    renderApp()
+    const select = screen.getByLabelText('Model for the agents') as HTMLSelectElement
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['haiku', 'sonnet', 'opus'])
+    expect(select.value).toBe('haiku')
+  })
+
+  it('sends the chosen model with the run request', () => {
+    const socket = renderApp()
+    fireEvent.change(screen.getByLabelText('Model for the agents'), { target: { value: 'sonnet' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+    expect(socket.sent).toEqual([{ type: 'run', since_minutes: 30, model: 'sonnet' }])
+  })
+
+  it('warns about the cost of opus, and only of opus', () => {
+    renderApp()
+    const select = screen.getByLabelText('Model for the agents')
+    expect(screen.queryByRole('note')).toBeNull()
+    fireEvent.change(select, { target: { value: 'opus' } })
+    expect(screen.getByRole('note')).toHaveTextContent(/most expensive/i)
+    fireEvent.change(select, { target: { value: 'sonnet' } })
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('names the model of the last run', () => {
+    const socket = renderApp()
+    socket.push({ type: 'event', event: event('run_started', { since_minutes: 30, model: 'sonnet' }) })
+    socket.push({ type: 'event', event: event('run_finished', { error: null, incidents: 1, total_cost_usd: 0.5 }) })
+    expect(screen.getByText(/last run finished/)).toHaveTextContent('sonnet')
   })
 
   it('does not offer a run while one is in progress', () => {

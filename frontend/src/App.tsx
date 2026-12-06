@@ -28,7 +28,7 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
             status={status}
             run={state.run}
             lastError={lastError}
-            onRun={(since) => send({ type: 'run', since_minutes: since })}
+            onRun={(since, model) => send({ type: 'run', since_minutes: since, model })}
           />
         </header>
 

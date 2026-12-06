@@ -100,7 +100,8 @@ class Orchestrator:
         report = RunReport(started_at=self._clock(), run_id=uuid.uuid4().hex[:12])
         self._run_id = report.run_id
         with self._scope(run_id=report.run_id):
-            self._emit("run_started", since_minutes=since_minutes)
+            model = getattr(self._runner, "model", None)
+            self._emit("run_started", since_minutes=since_minutes, **({"model": model} if model else {}))
             await self._handle_run(report, since_minutes)
             self._emit(
                 "run_finished",

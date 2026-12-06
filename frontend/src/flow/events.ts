@@ -23,7 +23,7 @@ export type ServerMessage =
   | { type: 'error'; error: string }
 
 export type ClientMessage =
-  | { type: 'run'; since_minutes: number }
+  | { type: 'run'; since_minutes: number; model?: string }
   | { type: 'approval'; request_id: string; approved: boolean }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

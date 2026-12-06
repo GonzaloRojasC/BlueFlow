@@ -29,12 +29,14 @@ from websockets.asyncio.server import Server, ServerConnection, broadcast, serve
 from websockets.exceptions import ConnectionClosed
 
 from blueflow.events import Event, EventBus
+from blueflow.models import ModelName
 from blueflow.response import ApprovalDecision, ApprovalRequest
 
 MAX_MESSAGE_BYTES = 4096
 DEFAULT_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
-RunFn = Callable[[int], Awaitable[Any]]
+# (since_minutes, model); model is None when the client chose none: the service default applies.
+RunFn = Callable[[int, str | None], Awaitable[Any]]
 
 
 def _utcnow() -> datetime:
@@ -63,6 +65,7 @@ class _Strict(BaseModel):
 class RunRequest(_Strict):
     type: Literal["run"]
     since_minutes: int = Field(ge=1, le=1440)
+    model: ModelName | None = None
 
 
 class ApprovalAnswer(_Strict):
@@ -149,7 +152,7 @@ class BlueFlowService:
         if isinstance(message, RunRequest):
             if self.running:
                 return _error("a run is already in progress")
-            self._task = asyncio.create_task(self._guarded(message.since_minutes))
+            self._task = asyncio.create_task(self._guarded(message.since_minutes, message.model))
             return {"type": "ack", "run": "started"}
         if not self.approvals.answer(message.request_id, message.approved):
             return _error("unknown or already answered approval request")
@@ -159,9 +162,9 @@ class BlueFlowService:
         if self._task is not None:
             await self._task
 
-    async def _guarded(self, since_minutes: int) -> None:
+    async def _guarded(self, since_minutes: int, model: str | None) -> None:
         try:
-            await self._run(since_minutes)
+            await self._run(since_minutes, model)
         except Exception as exc:  # noqa: BLE001 - report it; the service stays up
             self.bus.emit("run_failed", error=f"{type(exc).__name__}: {exc}")
 

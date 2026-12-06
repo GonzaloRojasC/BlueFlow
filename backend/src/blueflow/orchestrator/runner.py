@@ -103,6 +103,10 @@ class PhaseRunner:
         self._model = model
         self._on_message = on_message
 
+    @property
+    def model(self) -> str | None:
+        return self._model
+
     def options(self, agent: PhaseAgent) -> ClaudeAgentOptions:
         return agent.options(self._servers, **({"model": self._model} if self._model else {}))
 

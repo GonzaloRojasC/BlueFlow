@@ -48,6 +48,8 @@ export interface RunState {
   costUsd: number
   incidents: number
   error: string | null
+  /** Model the run's agents used, when the server said so. */
+  model: string | null
 }
 
 export interface FlowState {
@@ -121,7 +123,7 @@ function apply(state: FlowState, event: BlueFlowEvent): FlowState {
     case 'run_started':
       return {
         ...state,
-        run: { id: event.run_id, status: 'running', costUsd: 0, incidents: 0, error: null },
+        run: { id: event.run_id, status: 'running', costUsd: 0, incidents: 0, error: null, model: str(d.model) },
         activePhase: null,
         activeAgent: null,
         agents: Object.fromEntries(Object.entries(state.agents).map(([k, a]) => [k, { ...a, status: 'idle' as const }])),
@@ -137,13 +139,21 @@ function apply(state: FlowState, event: BlueFlowEvent): FlowState {
           costUsd: num(d.total_cost_usd),
           incidents: num(d.incidents),
           error: str(d.error),
+          model: state.run?.model ?? null,
         },
       }
     case 'run_failed':
       return {
         ...state,
         activeAgent: null,
-        run: { id: state.run?.id ?? event.run_id, status: 'failed', costUsd: state.run?.costUsd ?? 0, incidents: 0, error: str(d.error) },
+        run: {
+          id: state.run?.id ?? event.run_id,
+          status: 'failed',
+          costUsd: state.run?.costUsd ?? 0,
+          incidents: 0,
+          error: str(d.error),
+          model: state.run?.model ?? null,
+        },
       }
     case 'transition': {
       const from = phaseOf(d.from)

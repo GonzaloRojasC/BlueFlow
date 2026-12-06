@@ -13,12 +13,13 @@ import asyncio
 import json
 import math
 import sys
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from blueflow.closure import EvidenceStore, verify_evidence
+from blueflow.models import DEFAULT_MODEL as _DEFAULT_MODEL
 from blueflow.orchestrator.orchestrator import Orchestrator, RunReport
 from blueflow.response import (
     ApprovalDecision,
@@ -37,7 +38,7 @@ EXIT_POLL_SECONDS = 30.0
 DEFAULT_EVIDENCE = Path("runs/evidence")
 # Default model for every phase agent: after T8 (odd L59) haiku matched or beat sonnet on the
 # evaluation scenarios at a fraction of the cost.
-DEFAULT_MODEL = "haiku"
+DEFAULT_MODEL = _DEFAULT_MODEL
 EVIDENCE_HELP = "directory for hashed evidence, notification drafts and lessons (default runs/evidence)"
 
 
@@ -236,6 +237,18 @@ async def run_once(args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
+def make_run(
+    runner_for: Callable[[str], Any], gate: Any, bus: Any, evidence: Any, default_model: str
+) -> Callable[[int, str | None], Awaitable[None]]:
+    """One orchestrator per run, on a runner for the model the UI asked for (already validated)."""
+
+    async def run(since_minutes: int, model: str | None) -> None:
+        orchestrator = Orchestrator(runner_for(model or default_model), gate, events=bus, evidence=evidence)
+        await orchestrator.handle(since_minutes=since_minutes)
+
+    return run
+
+
 async def serve_forever(args: argparse.Namespace) -> None:
     """Long-running service: scheduler alive, events to the audit log and the UI (T6.3)."""
     from blueflow.events import AuditLog, EventBus
@@ -262,12 +275,11 @@ async def serve_forever(args: argparse.Namespace) -> None:
             )
 
     scheduler = ContainmentScheduler(containment, on_revert=reverted)
-    runner = PhaseRunner(servers, model=args.model, on_message=sdk_observer(bus))
-    orchestrator = Orchestrator(runner, gate, events=bus, evidence=EvidenceStore(args.evidence))
 
-    async def run(since_minutes: int) -> None:
-        await orchestrator.handle(since_minutes=since_minutes)
+    def runner_for(model: str) -> PhaseRunner:
+        return PhaseRunner(servers, model=model, on_message=sdk_observer(bus))
 
+    run = make_run(runner_for, gate, bus, EvidenceStore(args.evidence), default_model=args.model)
     service = BlueFlowService(bus, run, approvals)
     scheduler.start()
     server = await start_server(service, args.host, args.port, args.origin or DEFAULT_ORIGINS)
