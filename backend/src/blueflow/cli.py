@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from blueflow.closure import EvidenceStore, verify_evidence
 from blueflow.orchestrator.orchestrator import Orchestrator, RunReport
 from blueflow.response import (
     ApprovalDecision,
@@ -33,6 +34,8 @@ from blueflow.response import (
 
 
 EXIT_POLL_SECONDS = 30.0
+DEFAULT_EVIDENCE = Path("runs/evidence")
+EVIDENCE_HELP = "directory for hashed evidence, notification drafts and lessons (default runs/evidence)"
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -54,6 +57,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="wait: stay until every containment expires and is undone (default); revert: undo them now",
     )
     run.add_argument("--out", type=Path, default=Path("runs"), help="directory for the JSON run report")
+    run.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE, help=EVIDENCE_HELP)
 
     srv = sub.add_parser("serve", help="live service: event stream and approvals for the UI over WebSocket")
     srv.add_argument("--host", default="127.0.0.1", help="loopback address to listen on (default 127.0.0.1)")
@@ -66,6 +70,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     srv.add_argument("--model", default=None, help="model for every phase agent (default: CLI default)")
     srv.add_argument("--audit", type=Path, default=Path("runs/audit.jsonl"), help="JSONL audit log of every event")
+    srv.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE, help=EVIDENCE_HELP)
     srv.add_argument(
         "--approval-timeout", type=float, default=300.0, help="seconds to wait for a human answer (default 300)"
     )
@@ -75,6 +80,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default="revert",
         help="revert: undo every containment when the service stops (default); wait: stay until they expire",
     )
+
+    ver = sub.add_parser("verify-evidence", help="recompute every evidence hash and the manifest chain (T7)")
+    ver.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE, help="evidence directory to check")
 
     args = parser.parse_args(argv)
     if args.command == "run" and args.since < 1:
@@ -96,6 +104,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def report_to_dict(report: RunReport) -> dict[str, Any]:
     """JSON-ready run report: phases with reasons, agent usage, gate outcomes (R6)."""
     return {
+        "run_id": report.run_id,
         "started_at": report.started_at.isoformat(),
         "error": report.error,
         "total_cost_usd": report.total_cost_usd,
@@ -112,6 +121,8 @@ def report_to_dict(report: RunReport) -> dict[str, Any]:
                 "plan": inc.plan.model_dump() if inc.plan else None,
                 "outcomes": [o.as_dict() for o in inc.outcomes],
                 "history": [t.as_dict() for t in inc.history],
+                "evidence_sha256": inc.evidence_sha256,
+                "lessons": inc.lessons.as_dict() if inc.lessons else None,
             }
             for inc in report.incidents
         ],
@@ -165,7 +176,8 @@ async def run_once(args: argparse.Namespace) -> dict[str, Any]:
     scheduler = ContainmentScheduler(containment)
     scheduler.start()
     try:
-        report = await Orchestrator(PhaseRunner(servers, model=args.model), gate).handle(since_minutes=args.since)
+        orchestrator = Orchestrator(PhaseRunner(servers, model=args.model), gate, evidence=EvidenceStore(args.evidence))
+        report = await orchestrator.handle(since_minutes=args.since)
         applied = [
             {"id": c.id, "action": c.action.action, "target": c.action.target, "expires_at": c.expires_at.isoformat()}
             for c in containment.active()
@@ -209,7 +221,7 @@ async def serve_forever(args: argparse.Namespace) -> None:
 
     scheduler = ContainmentScheduler(containment, on_revert=reverted)
     runner = PhaseRunner(servers, model=args.model, on_message=sdk_observer(bus))
-    orchestrator = Orchestrator(runner, gate, events=bus)
+    orchestrator = Orchestrator(runner, gate, events=bus, evidence=EvidenceStore(args.evidence))
 
     async def run(since_minutes: int) -> None:
         await orchestrator.handle(since_minutes=since_minutes)
@@ -230,8 +242,23 @@ async def serve_forever(args: argparse.Namespace) -> None:
         await scheduler.stop()
 
 
+def verify_command(root: Path) -> int:
+    """Print every evidence problem; exit 1 when there is any."""
+    problems = verify_evidence(root)
+    manifest = root / "manifest.jsonl"
+    count = len(manifest.read_text(encoding="utf-8").splitlines()) if manifest.exists() else 0
+    if problems:
+        for problem in problems:
+            print(f"FAIL {problem}")
+        return 1
+    print(f"{root}: {count} manifest entr{'y' if count == 1 else 'ies'}, all hashes match")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.command == "verify-evidence":
+        return verify_command(args.evidence)
     if args.command == "serve":
         try:
             asyncio.run(serve_forever(args))

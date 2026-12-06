@@ -56,6 +56,12 @@ export function describe(event: BlueFlowEvent): string {
       return d.approved === true ? 'Approval granted' : 'Approval denied or expired'
     case 'containment_reverted':
       return `Reverted ${str(d.action)} ${str(d.target)} (${str(d.status)})`
+    case 'evidence_recorded':
+      return `Evidence recorded, sha256 ${str(d.sha256).slice(0, 16)}…; ${d.notification_due ? `notification due ${str(d.notification_due)}` : 'no notification needed'}`
+    case 'lessons_recorded': {
+      const items = Array.isArray(d.items) ? d.items : []
+      return `${items.length} lesson(s)${items.length ? `: ${clip(str(items[0]), 200)}` : ''}`
+    }
     default:
       return event.kind
   }

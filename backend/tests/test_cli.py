@@ -138,3 +138,36 @@ def test_serve_options_are_parsed():
 def test_bad_serve_arguments_are_refused(argv):
     with pytest.raises(SystemExit):
         parse_args(argv)
+
+
+# --- T7: evidence store and verification --------------------------------------------------
+
+
+def test_run_and_serve_write_evidence_under_runs_by_default():
+    assert str(parse_args(["run"]).evidence).replace("\\", "/") == "runs/evidence"
+    assert str(parse_args(["serve"]).evidence).replace("\\", "/") == "runs/evidence"
+    assert str(parse_args(["run", "--evidence", "x"]).evidence) == "x"
+
+
+def test_report_carries_run_id_evidence_hash_and_lessons():
+    runner = ScriptedRunner(detection=[detection(INCIDENT)], triage=[triage(verdict="benign")])
+    report, _ = handle(runner)
+    data = report_to_dict(report)
+    assert data["run_id"] == report.run_id
+    (incident,) = data["incidents"]
+    assert incident["evidence_sha256"] is None  # this run had no evidence store
+    assert incident["lessons"]["items"] == ["closed without response: benign (high)"]
+
+
+def test_verify_evidence_exit_code_follows_the_result(tmp_path, capsys):
+    from test_closure import contained_run
+
+    from blueflow.cli import main
+
+    contained_run(tmp_path)
+    assert main(["verify-evidence", "--evidence", str(tmp_path)]) == 0
+    assert "1 manifest entry, all hashes match" in capsys.readouterr().out
+    lessons = next(tmp_path.glob("*/*/lessons.json"))
+    lessons.write_text("{}", encoding="utf-8")
+    assert main(["verify-evidence", "--evidence", str(tmp_path)]) == 1
+    assert "lessons.json: hash mismatch" in capsys.readouterr().out

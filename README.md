@@ -64,6 +64,29 @@ uv run blueflow serve --model haiku
 
 Then start the UI (`npm run dev` in `frontend/`) and open http://localhost:5173.
 
+### Evidence, notification drafts and lessons
+
+Phases 07 and 08 close every incident in code (no LLM call). Both commands
+write, under `--evidence` (default `runs/evidence`), one folder per incident:
+
+| File | Content |
+|------|---------|
+| `<run>/<incident>/evidence.json` | Canonical JSON of the candidate, triage, plan, every gate outcome and every transition |
+| `<run>/<incident>/evidence.json.sha256` | Its SHA-256, in `sha256sum` format |
+| `<run>/<incident>/notification.md` | Notification DRAFT (never sent), due 48 h after the incident opened; only for true positives or applied actions |
+| `<run>/<incident>/lessons.json` | What went wrong (go-backs, failures, denials) and the time to contain and to close |
+| `manifest.jsonl` | One entry per closed incident with the hashes of its files, chained to the previous entry |
+
+Check that nothing was edited, removed or reordered (exit code 1 on any problem):
+
+```bash
+uv run blueflow verify-evidence --evidence runs/evidence
+```
+
+Cutting entries off the end of the manifest leaves a shorter valid chain; the
+`lessons_recorded` event in the audit log keeps each entry's hash as an outside
+reference.
+
 ## Safety principles
 
 - Tools start read-only; every tool an agent may call is on an explicit allowlist.
