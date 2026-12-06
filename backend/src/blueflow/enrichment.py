@@ -18,11 +18,15 @@ EPSS_URL = "https://api.first.org/data/v1/epss"
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 EPSS_BATCH = 50
 
-_CVE_ID = re.compile(r"^CVE-\d{4}-\d{4,}$")
+_CVE_ID = re.compile(r"^CVE-\d{4}-\d{4,}$", re.ASCII)
 
 
 class InvalidCveError(ValueError):
     pass
+
+
+class EnrichmentUnavailableError(RuntimeError):
+    """EPSS or KEV could not be reached or answered with an error."""
 
 
 def validate_cve_id(value: str) -> str:
@@ -92,8 +96,11 @@ class CveEnricher:
         cves = list(dict.fromkeys(validate_cve_id(cve) for cve in cve_ids))
         if not cves:
             return []
-        kev = await self._kev_catalog()
-        epss = await self._epss(cves)
+        try:
+            kev = await self._kev_catalog()
+            epss = await self._epss(cves)
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            raise EnrichmentUnavailableError(f"{type(exc).__name__}: {exc}") from exc
         results = []
         for cve in cves:
             row = epss.get(cve)

@@ -80,3 +80,8 @@ def test_rejects_malformed_cve_ids(bad: str):
 
 def test_normalizes_case():
     assert validate_cve_id(" cve-2021-44228 ") == "CVE-2021-44228"
+
+
+def test_rejects_non_ascii_digits():
+    with pytest.raises(InvalidCveError):
+        validate_cve_id("CVE-２０２４-12345")

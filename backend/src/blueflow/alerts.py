@@ -9,25 +9,54 @@ the compact view returned by listing tools.
 
 from __future__ import annotations
 
+import ipaddress
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 MAX_UNTRUSTED_CHARS = 500
 _TRUNCATION_MARK = "…[truncated]"
-_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]|\x1b\[[0-9;]*[A-Za-z]")
+# Whole ANSI/VT escape sequences first, so no "[31m" residue is left behind.
+_ESCAPE_SEQUENCES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-_]|\x9b[0-?]*[ -/]*[@-~]")
+# Line breaks and tabs would let text fake structure: flatten them to a space.
+_LINE_BREAKS = re.compile(r"[\t\n\r\v\f\x85  ]+")
+# Remaining C0/C1 controls, bidi overrides/isolates, zero-width and direction marks.
+_INVISIBLE = re.compile(r"[\x00-\x1f\x7f-\x9f​-‏‪-‮⁠-⁤⁦-⁩﻿]")
 
 
 def sanitize_untrusted(text: str | None, limit: int = MAX_UNTRUSTED_CHARS) -> str:
-    """Remove control characters and escape sequences, then truncate."""
+    """Strip escape sequences and invisible characters, flatten line breaks, truncate."""
     if not text:
         return ""
-    clean = _CONTROL_CHARS.sub("", text)
+    clean = _ESCAPE_SEQUENCES.sub("", str(text))
+    clean = _LINE_BREAKS.sub(" ", clean)
+    clean = _INVISIBLE.sub("", clean)
     if len(clean) > limit:
         clean = clean[:limit] + _TRUNCATION_MARK
     return clean
+
+
+def _ip_or_none(value: Any) -> str | None:
+    """Keep only syntactically valid IP addresses; log-derived junk is dropped."""
+    try:
+        return str(ipaddress.ip_address(str(value).strip())) if value else None
+    except ValueError:
+        return None
+
+
+def _port_or_none(value: Any) -> int | None:
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        return None
+    return port if 0 < port < 65536 else None
+
+
+def _utc(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 class UntrustedEvidence(BaseModel):
@@ -61,22 +90,23 @@ class Alert(BaseModel):
         agent = source.get("agent", {})
         data = source.get("data", {})
         suricata = data.get("alert", {})
-        dest_port = data.get("dest_port")
+        # Trusted fields are still sanitized: some (agent name, location, rule
+        # descriptions that interpolate log values) can carry crafted text.
         return cls(
             id=source["id"],
-            timestamp=datetime.fromisoformat(source["timestamp"]),
+            timestamp=_utc(source["timestamp"]),
             rule_id=str(rule.get("id", "")),
             level=int(rule.get("level", 0)),
-            description=rule.get("description", ""),
+            description=sanitize_untrusted(rule.get("description"), limit=200),
             groups=list(rule.get("groups", [])),
             mitre_ids=list(rule.get("mitre", {}).get("id", [])),
-            agent=agent.get("name", ""),
-            agent_ip=agent.get("ip"),
-            location=source.get("location", ""),
-            src_ip=data.get("srcip") or data.get("src_ip"),
-            dest_ip=data.get("dstip") or data.get("dest_ip"),
-            dest_port=int(dest_port) if dest_port else None,
-            signature=suricata.get("signature", ""),
+            agent=sanitize_untrusted(agent.get("name"), limit=64),
+            agent_ip=_ip_or_none(agent.get("ip")),
+            location=sanitize_untrusted(source.get("location"), limit=200),
+            src_ip=_ip_or_none(data.get("srcip") or data.get("src_ip")),
+            dest_ip=_ip_or_none(data.get("dstip") or data.get("dest_ip")),
+            dest_port=_port_or_none(data.get("dest_port")),
+            signature=sanitize_untrusted(suricata.get("signature"), limit=200),
             untrusted=UntrustedEvidence(
                 raw_log=sanitize_untrusted(source.get("full_log")),
                 url=sanitize_untrusted(data.get("url"), limit=200),

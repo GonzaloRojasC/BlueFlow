@@ -10,7 +10,7 @@ from typing import Any
 
 from claude_agent_sdk import McpSdkServerConfig, SdkMcpTool, create_sdk_mcp_server, tool
 
-from blueflow.enrichment import CveEnricher, InvalidCveError
+from blueflow.enrichment import CveEnricher, EnrichmentUnavailableError, InvalidCveError
 from blueflow.sources import SEVERITIES, UnknownSeverityError, VulnerabilitySource
 from blueflow.tools.results import READ_ONLY, bounded, error, ok
 
@@ -76,6 +76,8 @@ def exposure_tools(source: VulnerabilitySource, enricher: CveEnricher) -> list[S
             results = await enricher.enrich([str(cve) for cve in cve_ids])
         except InvalidCveError as exc:
             return error(f"invalid CVE identifier: {exc}")
+        except EnrichmentUnavailableError as exc:
+            return error(f"enrichment unavailable: {exc}")
         return ok({"results": [r.model_dump(mode="json") for r in results]})
 
     @tool(
@@ -95,7 +97,10 @@ def exposure_tools(source: VulnerabilitySource, enricher: CveEnricher) -> list[S
             return error("agent is required")
         vulnerabilities = await source.search(agent=agent, limit=ASSET_SAMPLE)
         by_cve = {v.cve: v for v in vulnerabilities}
-        enriched = await enricher.enrich(list(by_cve)[:MAX_ENRICH]) if by_cve else []
+        try:
+            enriched = await enricher.enrich(list(by_cve)[:MAX_ENRICH]) if by_cve else []
+        except EnrichmentUnavailableError as exc:
+            return error(f"enrichment unavailable: {exc}")
         ranked = sorted(
             enriched,
             key=lambda e: (e.in_kev, e.epss or 0.0, by_cve[e.cve].cvss or 0.0),
@@ -108,6 +113,10 @@ def exposure_tools(source: VulnerabilitySource, enricher: CveEnricher) -> list[S
                 "sample_truncated": len(vulnerabilities) == ASSET_SAMPLE,
                 "by_severity": dict(Counter(v.severity for v in vulnerabilities)),
                 "enriched": len(enriched),
+                "signals_scope": (
+                    f"kev_count, max_epss and top cover the {len(enriched)} highest-CVSS distinct "
+                    f"CVEs (at most {MAX_ENRICH}), not every vulnerability"
+                ),
                 "kev_count": sum(e.in_kev for e in enriched),
                 "max_epss": max((e.epss for e in enriched if e.epss is not None), default=None),
                 "top": [

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -24,13 +26,30 @@ class IndexerSettings:
 
     @classmethod
     def from_env(cls) -> IndexerSettings:
+        url = os.environ.get("BLUEFLOW_INDEXER_URL", _DEFAULT_URL)
         ca_bundle = os.environ.get("BLUEFLOW_INDEXER_CA")
+        insecure_ok = os.environ.get("BLUEFLOW_INDEXER_INSECURE") == "1"
+        if not ca_bundle and not insecure_ok and not _is_loopback(url):
+            raise ValueError(
+                f"refusing unverified TLS to non-local indexer {url}: set BLUEFLOW_INDEXER_CA "
+                "(or BLUEFLOW_INDEXER_INSECURE=1 to accept the risk)"
+            )
         return cls(
-            url=os.environ.get("BLUEFLOW_INDEXER_URL", _DEFAULT_URL),
+            url=url,
             username=os.environ.get("BLUEFLOW_INDEXER_USER", _DEFAULT_USER),
             password=os.environ.get("BLUEFLOW_INDEXER_PASSWORD", _DEFAULT_PASSWORD),
             verify=ca_bundle or False,
         )
+
+
+def _is_loopback(url: str) -> bool:
+    host = urlsplit(url).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 class IndexerClient:

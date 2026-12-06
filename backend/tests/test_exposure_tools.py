@@ -139,3 +139,27 @@ def test_builds_named_sdk_server(recorder: Recorder):
         IndexerVulnerabilitySource(SETTINGS, transport=transport), CveEnricher(transport=transport)
     )
     assert (server["type"], server["name"]) == ("sdk", "exposure")
+
+
+def failing_tools() -> dict:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url).startswith(EPSS_URL):
+            return httpx.Response(500)
+        return Recorder()(request)
+
+    transport = httpx.MockTransport(handler)
+    source = IndexerVulnerabilitySource(SETTINGS, transport=transport)
+    return {t.name: t for t in exposure_tools(source, CveEnricher(transport=transport))}
+
+
+def test_enrichment_outage_is_a_tool_error_not_a_crash():
+    tools = failing_tools()
+    body, is_error = call(tools["enrich_cve"], {"cve_ids": ["CVE-2021-44228"]})
+    assert is_error and "unavailable" in body["error"]
+    body, is_error = call(tools["asset_exposure"], {"agent": "victim"})
+    assert is_error and "unavailable" in body["error"]
+
+
+def test_asset_exposure_labels_the_enriched_scope(tools: dict):
+    body, _ = call(tools["asset_exposure"], {"agent": "victim"})
+    assert "highest-CVSS" in body["signals_scope"]
