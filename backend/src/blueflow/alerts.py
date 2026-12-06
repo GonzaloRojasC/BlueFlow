@@ -43,11 +43,19 @@ def sanitize_untrusted(text: str | None, limit: int = MAX_UNTRUSTED_CHARS) -> st
 
 
 def _ip_or_none(value: Any) -> str | None:
-    """Keep only syntactically valid IP addresses; log-derived junk is dropped."""
+    """Keep only syntactically valid IP addresses; log-derived junk is dropped.
+
+    IPv6 zone ids ("fe80::1%<anything>") are free text, so they are rejected too.
+    """
+    if not value:
+        return None
     try:
-        return str(ipaddress.ip_address(str(value).strip())) if value else None
+        address = ipaddress.ip_address(str(value).strip())
     except ValueError:
         return None
+    if getattr(address, "scope_id", None) is not None:
+        return None
+    return str(address)
 
 
 def _port_or_none(value: Any) -> int | None:
