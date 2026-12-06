@@ -202,7 +202,11 @@ PHASE_AGENTS: dict[str, PhaseAgent] = {
                 "stops the incident: each action has one target (an IP for block_ip, a host or user "
                 "name otherwise), a TTL in minutes and a justification. Prefer monitor or a short "
                 "block when severity or confidence is low. You only propose: a deterministic policy "
-                "and, for high-impact actions, a human decide what runs."
+                "and, for high-impact actions, a human decide what runs. Plan within that policy: "
+                "a block_ip of up to 60 minutes runs at once; a longer block, isolate_host and "
+                "disable_user wait for a human and are denied when no human answers, so use them "
+                "only when a short block cannot contain the incident. The defended host, the "
+                "gateway and the SIEM are never valid targets."
             ),
             tools=(
                 ("detection", "get_alert"),

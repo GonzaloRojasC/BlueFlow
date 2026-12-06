@@ -55,6 +55,20 @@ def test_response_agent_only_proposes():
     assert all(name.startswith(("mcp__detection__", "mcp__exposure__")) for name in allowed)
 
 
+def test_response_prompt_states_the_policy_limits_it_plans_within():
+    # A plan the policy will only route to a human gets denied when nobody answers (T8 L51),
+    # so the planner is told the same limits the policy enforces.
+    from blueflow.response import PolicyConfig
+
+    config = PolicyConfig.lab()
+    prompt = PHASE_AGENTS["response"].instructions
+    assert f"up to {config.block_ip_approval_over_minutes} minutes" in prompt
+    for kind in sorted(config.approval_kinds):
+        assert kind in prompt
+    assert "denied when no human answers" in prompt
+    assert "defended host" in prompt and "gateway" in prompt and "SIEM" in prompt
+
+
 @pytest.mark.parametrize("phase", ["detection", "triage", "response"])
 def test_options_disable_builtin_tools_and_enforce_schema(phase: str):
     spec = PHASE_AGENTS[phase]
