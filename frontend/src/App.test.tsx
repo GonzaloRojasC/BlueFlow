@@ -128,6 +128,23 @@ describe('App', () => {
     expect(within(panel).getByText('Nothing waiting for a decision.')).toBeInTheDocument()
   })
 
+  it('clears a connection error once the socket opens', () => {
+    render(<App url="ws://test" socketFactory={factory} />)
+    const socket = FakeSocket.last!
+    act(() => socket.onerror?.(new Event('error')))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    socket.open()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a closed socket cannot report errors after unmount', () => {
+    const { unmount } = render(<App url="ws://test" socketFactory={factory} />)
+    const socket = FakeSocket.last!
+    unmount()
+    expect(socket.onerror).toBeNull()
+    expect(socket.onclose).toBeNull()
+  })
+
   it('shows server errors', () => {
     const socket = renderApp()
     socket.push({ type: 'error', error: 'a run is already in progress' })

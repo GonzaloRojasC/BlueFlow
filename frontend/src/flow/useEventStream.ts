@@ -47,6 +47,7 @@ export function useEventStream(url: string, factory: SocketFactory = browserSock
       ws.onopen = () => {
         attempt = 0
         setStatus('open')
+        setLastError(null)
       }
       ws.onmessage = (event) => {
         const message = typeof event.data === 'string' ? parseServerMessage(event.data) : null
@@ -70,7 +71,14 @@ export function useEventStream(url: string, factory: SocketFactory = browserSock
     return () => {
       stopped = true
       if (timer) clearTimeout(timer)
-      socket.current?.close()
+      const ws = socket.current
+      socket.current = null
+      if (ws) {
+        // Detach first: closing a socket that is still connecting fires an error we must not show.
+        ws.onopen = ws.onmessage = null
+        ws.onclose = ws.onerror = null
+        ws.close()
+      }
     }
   }, [url, factory])
 
