@@ -15,6 +15,7 @@ from blueflow.response.containment import (
     subprocess_runner,
 )
 from blueflow.response.gate import ActionOutcome, ResponseGate
+from blueflow.response.scheduler import ContainmentScheduler
 from blueflow.response.policy import PolicyConfig, PolicyDecision, PolicyEngine, Verdict
 
 __all__ = [
@@ -27,6 +28,7 @@ __all__ = [
     "Containment",
     "ContainmentError",
     "ContainmentManager",
+    "ContainmentScheduler",
     "DenyAllApprover",
     "PolicyConfig",
     "PolicyDecision",

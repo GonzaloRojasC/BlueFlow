@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import re
+import shlex
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
@@ -23,6 +25,7 @@ from blueflow.response.policy import PolicyConfig
 
 COMMAND_TIMEOUT_SECONDS = 30.0
 WAZUH_AGENT_PORTS = "1514,1515"
+_TAG = re.compile(r"^blueflow:([0-9a-f]{12})$")
 
 Status = Literal["active", "reverted", "revert_failed"]
 Argv = list[str]
@@ -167,6 +170,45 @@ class ContainmentManager:
         now = self._clock()
         due = [c for c in self.active() if c.expires_at <= now]
         return [await self.revert(c.id, reason="expired") for c in due]
+
+    async def reconcile(self) -> list[Argv]:
+        """Delete ``blueflow:<id>`` firewall rules the registry does not hold.
+
+        Run at startup: rules left by a restart, or by a step whose ``docker exec``
+        timed out after the rule was installed (RDD R4-001), would otherwise never
+        expire. Only rules carrying an exact BlueFlow tag are touched. Returns the
+        delete commands that succeeded.
+        """
+        known = {c.id for c in self.active()}
+        removed: list[Argv] = []
+        for container in sorted(set(self._config.assets.values())):
+            for binary in ("iptables", "ip6tables"):
+                prefix = ["docker", "exec", container, binary]
+                try:
+                    listing = await self._runner([*prefix, "-S"])
+                except Exception:  # noqa: BLE001 - an unreachable asset is retried next start
+                    continue
+                if listing.returncode != 0:
+                    continue
+                for line in listing.output.splitlines():
+                    delete = self._orphan_delete(line, known)
+                    if delete and not await self._run_all([[*prefix, *delete]]):
+                        removed.append([*prefix, *delete])
+        return removed
+
+    @staticmethod
+    def _orphan_delete(line: str, known: set[str]) -> Argv | None:
+        try:
+            parts = shlex.split(line)
+        except ValueError:
+            return None
+        if len(parts) < 2 or parts[0] != "-A" or "--comment" not in parts:
+            return None
+        index = parts.index("--comment")
+        match = _TAG.match(parts[index + 1]) if index + 1 < len(parts) else None
+        if match is None or match.group(1) in known:
+            return None
+        return ["-D", *parts[1:]]
 
     # --- helpers -------------------------------------------------------------------
 
