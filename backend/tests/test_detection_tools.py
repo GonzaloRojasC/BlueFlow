@@ -48,9 +48,27 @@ def test_list_alerts_returns_compact_alerts_without_untrusted_text(tools: dict):
     assert all("untrusted" not in alert for alert in body["alerts"])
 
 
-def test_list_alerts_caps_the_limit(tools: dict):
-    body, _ = call(tools["list_alerts"], {"since_minutes": 600, "limit": 10_000})
-    assert body["count"] <= MAX_LIST_LIMIT
+class SpySource:
+    """Records the limit the tool asks for (the fixtures hold fewer alerts than the cap)."""
+
+    def __init__(self) -> None:
+        self.limits: list[int] = []
+
+    async def search(self, *, limit: int, **_) -> list:
+        self.limits.append(limit)
+        return []
+
+    async def get(self, alert_id: str):
+        return None
+
+
+@pytest.mark.parametrize(("requested", "expected"), [(10_000, MAX_LIST_LIMIT), (0, 1), (-3, 1), (7, 7)])
+def test_list_alerts_caps_the_limit(requested: int, expected: int):
+    spy = SpySource()
+    tool = {t.name: t for t in detection_tools(spy)}["list_alerts"]
+    _, is_error = call(tool, {"since_minutes": 600, "limit": requested})
+    assert not is_error
+    assert spy.limits == [expected]
 
 
 def test_list_alerts_respects_the_time_window(tools: dict):
