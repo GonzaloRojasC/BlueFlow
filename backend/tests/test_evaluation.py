@@ -393,3 +393,13 @@ def test_a_run_that_detects_no_incident_says_so_and_keeps_the_detection_rational
     summary = summarize([attack], [missed])
     assert summary["scenarios"][0]["detection"] == missed.detection
     assert "- ssh_bruteforce, agents, run 1: no incident detected: nothing beyond routine noise" in markdown(summary)
+
+
+def test_an_arm_with_failed_runs_leaves_its_hypotheses_unevaluated():
+    scenario = SCENARIOS["ssh_bruteforce"]
+    failed = result(scenario.id, "agents:haiku")
+    failed.error = "detection run failed: usage limit"
+    summary = summarize([scenario], [result(scenario.id, "baseline"), failed], reference_minutes=60.0)
+    for h in summary["hypotheses"]["agents:haiku"].values():
+        assert h == {"status": "not evaluated", "reason": "1 scenario run(s) failed; rerun before reading the hypotheses"}
+    assert "| Errors |" in markdown(summary)

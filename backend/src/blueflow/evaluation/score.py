@@ -153,6 +153,9 @@ def _hypotheses(
 ) -> dict[str, dict[str, Any]]:
     """H1-H3 for one agents arm (one model), against the shared baseline."""
     agents = arms[name]
+    if agents["errors"]:
+        reason = f"{agents['errors']} scenario run(s) failed; rerun before reading the hypotheses"
+        return {h: _not_evaluated(reason) for h in ("H1", "H2", "H3")}
     if reference_minutes is None:
         h1 = _not_evaluated("no reference time given (--reference-minutes)")
     elif agents["median_seconds_to_contain"] is None:
@@ -223,8 +226,8 @@ def markdown(summary: dict[str, Any]) -> str:
         "",
         "## Arms",
         "",
-        "| Arm | Runs | Scenario runs | Correct verdicts | Correct by run | Applied | Error rate | Missed | Missed by run | Median s to contain | Cost (USD) |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Arm | Runs | Scenario runs | Correct verdicts | Correct by run | Applied | Error rate | Missed | Missed by run | Median s to contain | Errors | Cost (USD) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, arm in summary["arms"].items():
         median_s = arm["median_seconds_to_contain"]
@@ -232,7 +235,7 @@ def markdown(summary: dict[str, Any]) -> str:
             f"| {name} | {arm['runs']} | {arm['scenarios']} | {arm['correct_verdicts']} "
             f"| {' / '.join(map(str, arm['correct_verdicts_by_run']))} | {arm['applied']} | {arm['error_rate']:.2f} "
             f"| {arm['missed']} | {' / '.join(map(str, arm['missed_by_run']))} "
-            f"| {'-' if median_s is None else f'{median_s:.3f}'} | {arm['cost_usd']:.4f} |"
+            f"| {'-' if median_s is None else f'{median_s:.3f}'} | {arm['errors']} | {arm['cost_usd']:.4f} |"
         )
     triage = [
         f"- {r['scenario']}, {r['arm']}, run {r['run']}: no incident detected: "

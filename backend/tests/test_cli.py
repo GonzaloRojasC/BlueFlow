@@ -5,12 +5,12 @@ import json
 import pytest
 from test_orchestrator import INCIDENT, ScriptedRunner, detection, handle, plan, triage
 
-from blueflow.cli import parse_args, report_to_dict
+from blueflow.cli import evaluation_models, parse_args, report_to_dict
 
 
 def test_defaults_are_safe():
     args = parse_args(["run"])
-    assert (args.since, args.model, args.approve) == (30, None, "deny")
+    assert (args.since, args.model, args.approve) == (30, "haiku", "deny")
 
 
 def test_options_are_parsed():
@@ -214,3 +214,10 @@ def test_evaluate_takes_several_models_and_a_repeat_count():
 def test_evaluate_refuses_a_repeat_count_out_of_range(value):
     with pytest.raises(SystemExit):
         parse_args(["evaluate", "--repeat", value])
+
+
+def test_haiku_is_the_default_model_everywhere():
+    # Chosen after T8 (L59): as accurate as sonnet or better on the scenarios, at a fraction of the cost.
+    assert parse_args(["serve"]).model == "haiku"
+    assert evaluation_models(parse_args(["evaluate"])) == ["haiku"]
+    assert evaluation_models(parse_args(["evaluate", "--model", "sonnet"])) == ["sonnet"]

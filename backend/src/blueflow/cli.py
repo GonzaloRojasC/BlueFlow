@@ -35,6 +35,9 @@ from blueflow.response import (
 
 EXIT_POLL_SECONDS = 30.0
 DEFAULT_EVIDENCE = Path("runs/evidence")
+# Default model for every phase agent: after T8 (odd L59) haiku matched or beat sonnet on the
+# evaluation scenarios at a fraction of the cost.
+DEFAULT_MODEL = "haiku"
 EVIDENCE_HELP = "directory for hashed evidence, notification drafts and lessons (default runs/evidence)"
 
 
@@ -43,7 +46,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="run one orchestrated pass over the lab")
     run.add_argument("--since", type=int, default=30, help="alert window in minutes (default 30)")
-    run.add_argument("--model", default=None, help="model for every phase agent (default: CLI default)")
+    run.add_argument("--model", default=DEFAULT_MODEL, help=f"model for every phase agent (default {DEFAULT_MODEL})")
     run.add_argument(
         "--approve",
         choices=("deny", "ask"),
@@ -68,7 +71,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=None,
         help="allowed browser Origin; repeat for several (default: the Vite dev server on port 5173)",
     )
-    srv.add_argument("--model", default=None, help="model for every phase agent (default: CLI default)")
+    srv.add_argument("--model", default=DEFAULT_MODEL, help=f"model for every phase agent (default {DEFAULT_MODEL})")
     srv.add_argument("--audit", type=Path, default=Path("runs/audit.jsonl"), help="JSONL audit log of every event")
     srv.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE, help=EVIDENCE_HELP)
     srv.add_argument(
@@ -95,7 +98,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--model",
         action="append",
         default=None,
-        help="model for the phase agents; repeat it (--model haiku --model sonnet) for one agents arm per model",
+        help=f"model for the phase agents (default {DEFAULT_MODEL}); repeat it (--model haiku --model sonnet) "
+        "for one agents arm per model",
     )
     ev.add_argument(
         "--repeat",
@@ -280,12 +284,17 @@ async def serve_forever(args: argparse.Namespace) -> None:
         await scheduler.stop()
 
 
+def evaluation_models(args: argparse.Namespace) -> list[str]:
+    """One agents arm per --model; haiku when none is given."""
+    return list(args.model) if args.model else [DEFAULT_MODEL]
+
+
 async def evaluate(args: argparse.Namespace) -> dict[str, Any]:
     """Every scenario through the chosen arms, offline; returns the summary."""
     from blueflow.evaluation import load_scenarios, run_agents, run_baseline, summarize
 
     scenarios = load_scenarios()
-    models: list[str | None] = list(args.model) if args.model else [None]
+    models = evaluation_models(args)
     results = []
     if args.arm in ("baseline", "both"):
         results += [await run_baseline(scenario, approve=args.approve) for scenario in scenarios]
@@ -293,9 +302,9 @@ async def evaluate(args: argparse.Namespace) -> dict[str, Any]:
         from blueflow.orchestrator.runner import PhaseRunner
 
         for model in models:
-            arm = "agents" if model is None else f"agents:{model}"
+            arm = f"agents:{model}"
 
-            def factory(servers: dict[str, Any], model: str | None = model) -> Any:
+            def factory(servers: dict[str, Any], model: str = model) -> Any:
                 return PhaseRunner(servers, model=model)
 
             for run in range(1, args.repeat + 1):

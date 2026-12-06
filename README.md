@@ -53,13 +53,13 @@ LLM through the Claude Agent SDK on every run.
 cd backend
 # One pass: detection → triage → response, JSON report in runs/.
 # --on-exit wait (default) stays until every containment expires; revert undoes them now.
-uv run blueflow run --since 30 --model haiku
+uv run blueflow run --since 30
 
 # Live service for the UI: WebSocket on ws://127.0.0.1:8765, JSONL audit log in runs/audit.jsonl.
 # Listens on loopback only and accepts browser connections from the Vite dev server origin.
 # Approvals come from the UI and time out to "no" after --approval-timeout seconds (default 300).
 # Containments are reverted when the service stops (--on-exit revert, the default).
-uv run blueflow serve --model haiku
+uv run blueflow serve
 ```
 
 Then start the UI (`npm run dev` in `frontend/`) and open http://localhost:5173.
@@ -103,7 +103,7 @@ uv run blueflow evaluate --arm both --model haiku --model sonnet --repeat 3 --re
 | Option | Meaning |
 |--------|---------|
 | `--arm baseline\|agents\|both` | `baseline` (default) is the fixed SOAR-style playbook; `agents` calls the LLM once per phase and scenario |
-| `--model NAME` | Model for the phase agents; repeat it for one agents arm per model (`agents:haiku`, `agents:sonnet`) |
+| `--model NAME` | Model for the phase agents (default `haiku`, also for `run` and `serve`); repeat it for one agents arm per model (`agents:haiku`, `agents:sonnet`) |
 | `--repeat N` | Run the agents arms N times (1-10) to see run-to-run variation |
 | `--approve deny\|allow` | Answer to high-impact approvals; `allow` stresses H3 |
 | `--reference-minutes N` | Reference time to contain for H1; without it H1 is "not evaluated" |
