@@ -34,6 +34,8 @@ Branch: `feat/blueflow-foundation` · Delivery strategy: `ask-on-risk` · Test r
 | T2.4 | `exposure` MCP server (read-only): `list_vulnerabilities`, `enrich_cve`, `asset_exposure` | S7 R1, S9 | inline | done | see L15 |
 | T2.5 | Live check against the lab, commit, RDD | S3 | inline | done | see L16–L18 |
 | T3 | Phase agents: AgentDefinition per phase + validated output schemas | S1, S7 R2 | inline | pending | — |
+| T3.1 | Validated phase output schemas: detection report, triage assessment (verdict, severity, exposure, go-back request), response plan (proposed reversible actions with TTL, typed targets) | S7 R2, S7 R1, S7 R5 | inline | done | see L19 |
+| T3.2 | Phase agent specs (detection, triage, response): system prompt, explicit MCP tool allowlist, built-in tools disabled, `output_format` JSON schema, turn limit → `ClaudeAgentOptions` and `AgentDefinition` | S1, S9 | inline | pending | — |
 | T4 | Policy engine + human approval + TTL/reversal (`can_use_tool` / PreToolUse) | S3, S7 R3–R5 | inline | pending | — |
 | T5 | Hybrid orchestrator: phase state machine, incident state, go-back routing | S1, S2 | inline | pending | — |
 | T6 | Event bus (hooks → JSONL audit + WebSocket) and live graph UI | S5, S7 R6 | inline | pending | — |

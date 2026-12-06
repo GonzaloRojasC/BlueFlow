@@ -58,6 +58,9 @@ def _ip_or_none(value: Any) -> str | None:
     return str(address)
 
 
+plain_ip = _ip_or_none  # public name, reused to validate action targets
+
+
 def _port_or_none(value: Any) -> int | None:
     try:
         port = int(value)
