@@ -1,12 +1,13 @@
 import '@xyflow/react/dist/style.css'
 import { useState } from 'react'
 import { ChatDock } from './components/ChatDock'
+import { DashboardWindow } from './components/Dashboard'
 import { ThinkingSheet } from './components/Thinking'
 import { ThinkingContext } from './components/thinkingContext'
 import { FlowGraph } from './components/FlowGraph'
 import { GlyphIcon, Logo } from './components/icons'
 import { ApprovalPanel, EventLog, PhaseLane, RunControls, StatStrip } from './components/Panels'
-import { ReportSheet, ReportsCard } from './components/Reports'
+import { ReportSheet } from './components/Reports'
 import { type SocketFactory, useEventStream } from './flow/useEventStream'
 import { DEFAULT_MODEL, type ModelName } from './models'
 import './App.css'
@@ -20,10 +21,21 @@ interface AppProps {
 
 /** Container: owns the live connection and hands plain data to the presentational parts. */
 function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
-  const { state, status, lastError, send, reports, report, requestReports, openReport, closeReport } = useEventStream(
-    url,
-    socketFactory,
-  )
+  const {
+    state,
+    status,
+    lastError,
+    send,
+    reports,
+    report,
+    requestReports,
+    openReport,
+    closeReport,
+    dashboard,
+    requestDashboard,
+    closeDashboard,
+  } = useEventStream(url, socketFactory)
+  const [dashboardOpen, setDashboardOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatModel, setChatModel] = useState<ModelName>(DEFAULT_MODEL)
   const chatBusy = state.chat.pendingId !== null
@@ -51,6 +63,17 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
             <Logo />
             <h1>BlueFlow</h1>
           </div>
+          <button
+            type="button"
+            className="btn-ghost topbar__dashboard"
+            onClick={() => {
+              setDashboardOpen(true)
+              requestDashboard(dashboard?.since)
+            }}
+          >
+            <GlyphIcon name="dashboard" size={16} />
+            Dashboard
+          </button>
           <RunControls
             status={status}
             run={state.run}
@@ -93,9 +116,21 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
             onAnswer={(requestId, approved) => send({ type: 'approval', request_id: requestId, approved })}
             onExplain={explainApproval}
           />
-          <ReportsCard reports={reports} onOpen={openReport} onRefresh={requestReports} />
         </div>
       </div>
+      <DashboardWindow
+        open={dashboardOpen}
+        view={dashboard}
+        run={state.run}
+        reports={reports}
+        onClose={() => {
+          setDashboardOpen(false)
+          closeDashboard()
+        }}
+        onRefresh={requestDashboard}
+        onOpenReport={openReport}
+        onRefreshReports={requestReports}
+      />
       <ReportSheet view={report} onClose={closeReport} />
       <ThinkingSheet
         agent={thinkingAgent}

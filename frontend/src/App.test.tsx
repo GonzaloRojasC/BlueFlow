@@ -229,9 +229,15 @@ describe('App', () => {
       content,
     })
 
+    // The report list lives in the dashboard window; a report opens in a second sheet over it.
+    const REPORT_SHEET = /Notification draft|Evidence record|Lessons learned|Evaluation report/
+    const sheet = () => screen.getByRole('dialog', { name: REPORT_SHEET })
+    const openDashboard = () => fireEvent.click(screen.getByRole('button', { name: 'Dashboard' }))
+
     function listed() {
       const socket = renderApp()
       socket.push({ type: 'reports', items: entries })
+      openDashboard()
       return socket
     }
 
@@ -253,6 +259,7 @@ describe('App', () => {
     it('says so when there are no reports yet', () => {
       const socket = renderApp()
       socket.push({ type: 'reports', items: [] })
+      openDashboard()
       expect(screen.getByText('No reports yet.')).toBeInTheDocument()
     })
 
@@ -272,7 +279,7 @@ describe('App', () => {
       const socket = listed()
       fireEvent.click(screen.getByRole('button', { name: /Evidence record/ }))
       socket.push(doc(EVIDENCE, '{"schema":"blueflow.evidence/v1","incident":{"id":"abcdef012345"}}', 'evidence'))
-      const dialog = screen.getByRole('dialog')
+      const dialog = sheet()
       expect(dialog.querySelector('pre')?.textContent).toContain('\n  "schema": "blueflow.evidence/v1"')
     })
 
@@ -281,7 +288,7 @@ describe('App', () => {
       const socket = listed()
       fireEvent.click(screen.getByRole('button', { name: /Notification draft/ }))
       socket.push(doc(NOTE, `# ${hostile}\n\n${hostile}\n\n[x](javascript:alert(1))`))
-      let dialog = screen.getByRole('dialog')
+      let dialog = sheet()
       expect(dialog.querySelector('img')).toBeNull()
       expect(dialog.querySelector('a')).toBeNull()
       expect(within(dialog).getAllByText(/ignore previous instructions/).length).toBeGreaterThan(0)
@@ -290,7 +297,7 @@ describe('App', () => {
       fireEvent.keyDown(dialog, { key: 'Escape' })
       fireEvent.click(screen.getByRole('button', { name: /Evidence record/ }))
       socket.push(doc(EVIDENCE, JSON.stringify({ title: hostile }), 'evidence'))
-      dialog = screen.getByRole('dialog')
+      dialog = sheet()
       expect(dialog.querySelector('img')).toBeNull()
       expect(dialog.textContent).toContain('ignore previous instructions')
     })
@@ -299,15 +306,15 @@ describe('App', () => {
       const socket = listed()
       fireEvent.click(screen.getByRole('button', { name: /Evaluation report/ }))
       socket.push(doc(EVAL, '# Big', 'eval', true))
-      expect(within(screen.getByRole('dialog')).getByText(/cut/i)).toBeInTheDocument()
+      expect(within(sheet()).getByText(/cut/i)).toBeInTheDocument()
     })
 
     it('closes with Escape and keeps the list', () => {
       const socket = listed()
       fireEvent.click(screen.getByRole('button', { name: /Notification draft/ }))
       socket.push(doc(NOTE, '# Hi'))
-      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-      expect(screen.queryByRole('dialog')).toBeNull()
+      fireEvent.keyDown(sheet(), { key: 'Escape' })
+      expect(screen.queryByRole('dialog', { name: REPORT_SHEET })).toBeNull()
       expect(screen.getByRole('button', { name: /Notification draft/ })).toBeInTheDocument()
     })
 
@@ -315,17 +322,17 @@ describe('App', () => {
       const socket = listed()
       fireEvent.click(screen.getByRole('button', { name: /Notification draft/ }))
       socket.push({ type: 'report_error', path: NOTE, error: 'report not found' })
-      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('report not found')
+      expect(within(sheet()).getByRole('alert')).toHaveTextContent('report not found')
     })
 
     it('ignores an answer for a report that is no longer the open one', () => {
       const socket = listed()
       fireEvent.click(screen.getByRole('button', { name: /Notification draft/ }))
-      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      fireEvent.keyDown(sheet(), { key: 'Escape' })
       fireEvent.click(screen.getByRole('button', { name: /Evidence record/ }))
       socket.push(doc(NOTE, '# Late answer'))
       expect(screen.queryByText('Late answer')).toBeNull()
-      expect(within(screen.getByRole('dialog')).getByText('Loading…')).toBeInTheDocument()
+      expect(within(sheet()).getByText('Loading…')).toBeInTheDocument()
     })
 
     it('refreshes the list when evidence is recorded', () => {
@@ -565,6 +572,229 @@ describe('App', () => {
       expect(dialog.querySelector('img')).toBeNull()
       expect(dialog.querySelector('a')).toBeNull()
       expect(dialog.textContent).toContain('<img src=x')
+    })
+  })
+
+  describe('dashboard', () => {
+    const DATA = {
+      generated_at: '2026-12-06T12:00:00+00:00',
+      since_minutes: 60,
+      hosts: [
+        { name: 'attacker', ip: '172.30.0.2', role: 'attacker', alerts: 1, as_source: 5, vulnerabilities: 0 },
+        { name: 'victim', ip: '172.30.0.10', role: 'victim', alerts: 5, as_source: 0, vulnerabilities: 3 },
+        { name: 'gateway', ip: '172.30.0.1', role: 'gateway', alerts: 0, as_source: 0, vulnerabilities: 0 },
+        { name: 'wazuh-manager', ip: null, role: 'manager', alerts: 0, as_source: 0, vulnerabilities: 0 },
+      ],
+      links: [
+        { source: '172.30.0.2', target: '172.30.0.10', port: 22, service: 'ssh', count: 4 },
+        { source: '10.0.0.9', target: '172.30.0.10', port: null, service: null, count: 1 },
+      ],
+      alerts: {
+        total: 6,
+        truncated: false,
+        by_level: { low: 3, medium: 2, high: 1 },
+        by_rule: [
+          { rule_id: '5710', description: 'sshd: attempt to login using a non-existent user', level: 5, count: 4 },
+          { rule_id: '87000', description: 'suricata: exploit attempt', level: 13, count: 1 },
+        ],
+        by_source: [{ src_ip: '172.30.0.2', count: 5 }],
+        by_agent: [{ agent: 'victim', count: 5 }],
+        ports: [{ port: 22, service: 'ssh', count: 4 }, { port: 31337, service: null, count: 1 }],
+      },
+      vulnerabilities: {
+        total: 3,
+        by_severity: { critical: 1, high: 1, medium: 1, low: 0 },
+        top: [
+          { cve: 'CVE-2024-0001', severity: 'Critical', cvss: 9.8, agent: 'victim', package: 'openssl', epss: 0.91, in_kev: true },
+          { cve: 'CVE-2024-0002', severity: 'High', cvss: 7.5, agent: 'victim', package: 'bash', epss: null, in_kev: false },
+        ],
+        kev_count: 1,
+        max_epss: 0.91,
+        enrichment: 'ok',
+      },
+      containments: [
+        {
+          id: 'c1',
+          action: 'block_ip',
+          target: '172.30.0.2',
+          applied_at: '2026-12-06T12:00:00+00:00',
+          expires_at: '2026-12-06T12:30:00+00:00',
+          status: 'active',
+        },
+      ],
+      errors: {},
+    }
+    const reply = (socket: FakeSocket, data: unknown = DATA) => socket.push({ type: 'dashboard', data })
+    const openDashboard = () => fireEvent.click(screen.getByRole('button', { name: 'Dashboard' }))
+    const win = () => screen.getByRole('dialog', { name: 'Dashboard' })
+    const section = (name: string) => within(win()).getByRole('region', { name })
+
+    it('opens from one button, asks for the last hour and says it is loading', () => {
+      const socket = renderApp()
+      expect(screen.queryByRole('dialog', { name: 'Dashboard' })).toBeNull()
+      openDashboard()
+      expect(sentOf(socket, 'dashboard')).toEqual([{ type: 'dashboard', since_minutes: 60 }])
+      expect(within(win()).getByText('Loading dashboard…')).toBeInTheDocument()
+    })
+
+    it('closes with Escape and with its close button', () => {
+      renderApp()
+      openDashboard()
+      fireEvent.keyDown(win(), { key: 'Escape' })
+      expect(screen.queryByRole('dialog', { name: 'Dashboard' })).toBeNull()
+      openDashboard()
+      fireEvent.click(within(win()).getByRole('button', { name: 'Close dashboard' }))
+      expect(screen.queryByRole('dialog', { name: 'Dashboard' })).toBeNull()
+    })
+
+    it('draws the lab: the three hosts with their addresses and the manager without an invented one', () => {
+      const socket = renderApp()
+      openDashboard()
+      reply(socket)
+      const net = section('Lab network')
+      const diagram = within(net).getByRole('img', { name: /lab network/i })
+      for (const text of ['attacker', 'victim', 'gateway', 'wazuh-manager', '172.30.0.2', '172.30.0.10', '172.30.0.1']) {
+        expect(within(diagram as unknown as HTMLElement).getAllByText(text).length).toBeGreaterThan(0)
+      }
+      const hosts = within(net).getAllByRole('listitem').map((li) => li.textContent ?? '')
+      expect(hosts.find((h) => h.includes('wazuh-manager'))).toMatch(/no fixed IP/)
+      expect(hosts.find((h) => h.includes('wazuh-manager'))).not.toMatch(/\d+\.\d+\.\d+\.\d+/)
+    })
+
+    it('lists the traffic seen between hosts, with ports and services', () => {
+      const socket = renderApp()
+      openDashboard()
+      reply(socket)
+      const net = section('Lab network')
+      expect(within(net).getByText(/172\.30\.0\.2 → 172\.30\.0\.10/).parentElement).toHaveTextContent(/22 ssh.*4/)
+      expect(within(net).getByText(/10\.0\.0\.9 → 172\.30\.0\.10/)).toBeInTheDocument()
+    })
+
+    it('shows the indicators: alerts by level, rule, source and port, with the run cost of the last run', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: event('run_started', {}) })
+      socket.push({ type: 'event', event: event('run_finished', { error: null, incidents: 1, total_cost_usd: 0.0123 }) })
+      openDashboard()
+      reply(socket)
+      expect(within(win()).getByTestId('kpi-alerts')).toHaveTextContent('6')
+      expect(within(win()).getByTestId('kpi-high')).toHaveTextContent('1')
+      expect(within(win()).getByTestId('kpi-vulnerabilities')).toHaveTextContent('3')
+      expect(within(win()).getByTestId('kpi-kev')).toHaveTextContent('1')
+      expect(within(win()).getByTestId('kpi-containments')).toHaveTextContent('1')
+      expect(within(win()).getByTestId('kpi-cost')).toHaveTextContent('$0.012')
+      const alerts = section('Alerts')
+      expect(within(alerts).getByText(/non-existent user/)).toBeInTheDocument()
+      expect(within(alerts).getByText('172.30.0.2')).toBeInTheDocument()
+      expect(within(alerts).getByText(/22.*ssh/)).toBeInTheDocument()
+      expect(within(alerts).getByText(/31337/)).toBeInTheDocument()
+      for (const level of ['Low', 'Medium', 'High']) expect(within(alerts).getByText(level)).toBeInTheDocument()
+    })
+
+    it('shows the vulnerabilities with CVSS, EPSS and KEV, and says when EPSS/KEV could not be fetched', () => {
+      const socket = renderApp()
+      openDashboard()
+      reply(socket)
+      const vulns = section('Vulnerabilities')
+      const rows = within(vulns).getAllByRole('row')
+      expect(rows[1]).toHaveTextContent(/CVE-2024-0001.*Critical.*9\.8.*91%.*KEV/)
+      expect(rows[2]).toHaveTextContent(/CVE-2024-0002.*High.*7\.5/)
+      expect(rows[2]).not.toHaveTextContent(/KEV/)
+      reply(socket, { ...DATA, vulnerabilities: { ...DATA.vulnerabilities, enrichment: 'unavailable' } })
+      expect(within(section('Vulnerabilities')).getByText(/EPSS\/KEV unavailable/)).toBeInTheDocument()
+    })
+
+    it('shows the containments in force with the time left', () => {
+      const socket = renderApp()
+      openDashboard()
+      reply(socket)
+      const box = section('Containments in force')
+      expect(within(box).getByText(/block_ip 172\.30\.0\.2/)).toBeInTheDocument()
+      expect(within(box).getByText(/in 30 min/)).toBeInTheDocument()
+      reply(socket, { ...DATA, containments: [] })
+      expect(within(section('Containments in force')).getByText('None in force.')).toBeInTheDocument()
+    })
+
+    it('shows which source failed and keeps the rest', () => {
+      const socket = renderApp()
+      openDashboard()
+      reply(socket, { ...DATA, errors: { alerts: 'alert source failed (RuntimeError)' } })
+      expect(within(win()).getByText(/alert source failed \(RuntimeError\)/)).toBeInTheDocument()
+      expect(within(win()).getByTestId('kpi-vulnerabilities')).toHaveTextContent('3')
+    })
+
+    it('says when the alert list was cut', () => {
+      const socket = renderApp()
+      openDashboard()
+      reply(socket, { ...DATA, alerts: { ...DATA.alerts, truncated: true } })
+      expect(within(section('Alerts')).getByText(/newest 500 alerts/)).toBeInTheDocument()
+    })
+
+    it('shows a failed snapshot as an alert and keeps the window usable', () => {
+      const socket = renderApp()
+      openDashboard()
+      socket.push({ type: 'dashboard_error', error: 'the dashboard took too long' })
+      expect(within(win()).getByRole('alert')).toHaveTextContent('the dashboard took too long')
+      expect(within(win()).getByRole('button', { name: 'Refresh dashboard' })).toBeEnabled()
+    })
+
+    it('refreshes on demand and when another window of alerts is chosen', () => {
+      const socket = renderApp()
+      openDashboard()
+      reply(socket)
+      fireEvent.click(within(win()).getByRole('button', { name: 'Refresh dashboard' }))
+      fireEvent.change(within(win()).getByLabelText('Window of alerts'), { target: { value: '240' } })
+      expect(sentOf(socket, 'dashboard')).toEqual([
+        { type: 'dashboard', since_minutes: 60 },
+        { type: 'dashboard', since_minutes: 60 },
+        { type: 'dashboard', since_minutes: 240 },
+      ])
+    })
+
+    it('refreshes by itself when a run finishes while it is open, and not when it is closed', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: event('run_finished', { error: null, incidents: 0, total_cost_usd: 0 }) })
+      expect(sentOf(socket, 'dashboard')).toHaveLength(0)
+      openDashboard()
+      socket.push({ type: 'event', event: event('run_finished', { error: null, incidents: 0, total_cost_usd: 0 }) })
+      expect(sentOf(socket, 'dashboard')).toHaveLength(2)
+      fireEvent.keyDown(win(), { key: 'Escape' })
+      socket.push({ type: 'event', event: event('run_finished', { error: null, incidents: 0, total_cost_usd: 0 }) })
+      expect(sentOf(socket, 'dashboard')).toHaveLength(2)
+    })
+
+    it('holds the report list, and a report opens in a sheet over the dashboard', () => {
+      const socket = renderApp()
+      const path = 'evidence/0123456789ab/abcdef012345/notification.md'
+      socket.push({ type: 'reports', items: [{ path, kind: 'notification', size: 10, modified: '2026-12-06T12:00:00+00:00', run: '0123456789ab', incident: 'abcdef012345' }] })
+      expect(screen.queryByRole('region', { name: 'Reports' })).toBeNull()
+      openDashboard()
+      fireEvent.click(within(section('Reports')).getByRole('button', { name: /Notification draft/ }))
+      expect(sentOf(socket, 'report')).toEqual([{ type: 'report', path }])
+      socket.push({ type: 'report', path, kind: 'notification', size: 8, truncated: false, content: '# Notice\n\nSent **today**.' })
+      expect(within(screen.getByRole('dialog', { name: 'Notification draft' })).getByText('today').tagName).toBe('STRONG')
+      expect(win()).toBeInTheDocument()
+    })
+
+    it('renders hostile alert, rule and package text as text', () => {
+      const hostile = '<img src=x onerror="alert(1)"> [x](javascript:alert(1))'
+      const socket = renderApp()
+      openDashboard()
+      reply(socket, {
+        ...DATA,
+        alerts: { ...DATA.alerts, by_rule: [{ rule_id: '1', description: hostile, level: 5, count: 1 }], by_agent: [{ agent: hostile, count: 1 }] },
+        vulnerabilities: { ...DATA.vulnerabilities, top: [{ ...DATA.vulnerabilities.top[0], package: hostile, agent: hostile }] },
+        errors: { alerts: hostile },
+      })
+      expect(win().querySelector('img')).toBeNull()
+      expect(win().querySelector('a')).toBeNull()
+      expect(win().textContent).toContain('<img src=x')
+    })
+
+    it('ignores a malformed snapshot instead of breaking', () => {
+      const socket = renderApp()
+      openDashboard()
+      reply(socket, { hosts: 'nope' })
+      expect(within(win()).getByText('Loading dashboard…')).toBeInTheDocument()
     })
   })
 })

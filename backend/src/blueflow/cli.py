@@ -256,10 +256,13 @@ def make_run(
 async def serve_forever(args: argparse.Namespace) -> None:
     """Long-running service: scheduler alive, events to the audit log and the UI (T6.3)."""
     from blueflow.chat import ChatAgent
+    from blueflow.dashboard import dashboard_fn
+    from blueflow.enrichment import CveEnricher
     from blueflow.events import AuditLog, EventBus
     from blueflow.orchestrator.runner import PhaseRunner, sdk_observer
     from blueflow.reports import ReportStore
     from blueflow.service import DEFAULT_ORIGINS, BlueFlowService, UiApprovals, start_server
+    from blueflow.sources import IndexerAlertSource, IndexerSettings, IndexerVulnerabilitySource
 
     bus = EventBus()
     bus.subscribe(AuditLog(args.audit))
@@ -286,7 +289,13 @@ async def serve_forever(args: argparse.Namespace) -> None:
         return PhaseRunner(servers, model=model, on_message=sdk_observer(bus))
 
     run = make_run(runner_for, gate, bus, EvidenceStore(args.evidence), default_model=args.model)
-    service = BlueFlowService(bus, run, approvals, reports=ReportStore(args.evidence, args.eval_dir), chat=ChatAgent())
+    settings = IndexerSettings.from_env()
+    dashboard = dashboard_fn(
+        IndexerAlertSource(settings), IndexerVulnerabilitySource(settings), CveEnricher(), containment.active
+    )
+    service = BlueFlowService(
+        bus, run, approvals, reports=ReportStore(args.evidence, args.eval_dir), chat=ChatAgent(), dashboard=dashboard
+    )
     scheduler.start()
     server = await start_server(service, args.host, args.port, args.origin or DEFAULT_ORIGINS)
     print(f"blueflow serve: ws://{args.host}:{args.port} (audit: {args.audit}); Ctrl+C to stop", file=sys.stderr)

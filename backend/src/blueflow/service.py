@@ -30,6 +30,7 @@ from websockets.exceptions import ConnectionClosed
 
 from blueflow.events import Event, EventBus
 from blueflow.chat import MAX_QUESTION_CHARS, ChatAgent
+from blueflow.dashboard import DashboardFn
 from blueflow.models import DEFAULT_MODEL, ModelName
 from blueflow.reports import MAX_PATH_CHARS, ReportError, ReportStore
 from blueflow.response import ApprovalDecision, ApprovalRequest
@@ -39,6 +40,9 @@ DEFAULT_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
 # (since_minutes, model); model is None when the client chose none: the service default applies.
 RunFn = Callable[[int, str | None], Awaitable[Any]]
+
+
+DASHBOARD_TIMEOUT_SECONDS = 10.0
 
 
 def _utcnow() -> datetime:
@@ -85,6 +89,11 @@ class ReportRequest(_Strict):
     path: str = Field(min_length=1, max_length=MAX_PATH_CHARS)
 
 
+class DashboardRequest(_Strict):
+    type: Literal["dashboard"]
+    since_minutes: int = Field(default=60, ge=1, le=1440)
+
+
 class ChatRequest(_Strict):
     type: Literal["chat"]
     message: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
@@ -102,7 +111,7 @@ class ChatRequest(_Strict):
 
 ClientMessage = TypeAdapter(
     Annotated[
-        RunRequest | ApprovalAnswer | ReportsRequest | ReportRequest | ChatRequest,
+        RunRequest | ApprovalAnswer | ReportsRequest | ReportRequest | ChatRequest | DashboardRequest,
         Field(discriminator="type"),
     ]
 )
@@ -186,11 +195,15 @@ class BlueFlowService:
         approvals: UiApprovals,
         reports: ReportStore | None = None,
         chat: ChatAgent | None = None,
+        dashboard: DashboardFn | None = None,
+        dashboard_timeout: float = DASHBOARD_TIMEOUT_SECONDS,
     ):
         self.bus = bus
         self.approvals = approvals
         self._reports = reports
         self._chat = chat
+        self._dashboard = dashboard
+        self._dashboard_timeout = dashboard_timeout
         self._run = run
         self._task: asyncio.Task[None] | None = None
         self._chat_task: asyncio.Task[None] | None = None
@@ -219,6 +232,8 @@ class BlueFlowService:
             return await self._report_reply(message)
         if isinstance(message, ChatRequest):
             return self._start_chat(message)
+        if isinstance(message, DashboardRequest):
+            return await self._dashboard_reply(message)
         if not self.approvals.answer(message.request_id, message.approved):
             return _error("unknown or already answered approval request")
         return {"type": "ack", "request_id": message.request_id}
@@ -232,6 +247,19 @@ class BlueFlowService:
             return {"type": "report", **await asyncio.to_thread(self._reports.read, message.path)}
         except ReportError as exc:
             return {"type": "report_error", "path": message.path, "error": str(exc)}
+
+    async def _dashboard_reply(self, message: DashboardRequest) -> dict[str, Any]:
+        if self._dashboard is None:
+            return _error("dashboard is not available")
+        # Messages of one connection are handled in turn, so a slow snapshot would hold up an
+        # approval click on the same socket: it gets a deadline and fails with a plain message.
+        try:
+            data = await asyncio.wait_for(self._dashboard(message.since_minutes), timeout=self._dashboard_timeout)
+        except TimeoutError:
+            return {"type": "dashboard_error", "error": "the dashboard took too long"}
+        except Exception:  # noqa: BLE001 - details may carry internals; the audit/stderr is not the UI
+            return {"type": "dashboard_error", "error": "the dashboard could not be built"}
+        return {"type": "dashboard", "data": data}
 
     def _start_chat(self, message: ChatRequest) -> dict[str, Any]:
         """Ask the read-only chat in the background: a slow answer must never delay an approval click."""
