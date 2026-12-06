@@ -1,16 +1,71 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
+import type { SocketLike } from './flow/useEventStream'
 
-describe('App skeleton', () => {
+class FakeSocket implements SocketLike {
+  static last: FakeSocket | null = null
+  readyState = 0
+  sent: unknown[] = []
+  onopen: SocketLike['onopen'] = null
+  onmessage: SocketLike['onmessage'] = null
+  onclose: SocketLike['onclose'] = null
+  onerror: SocketLike['onerror'] = null
+
+  readonly url: string
+
+  constructor(url: string) {
+    this.url = url
+    FakeSocket.last = this
+  }
+
+  send(data: string) {
+    this.sent.push(JSON.parse(data))
+  }
+
+  close() {
+    this.readyState = 3
+  }
+
+  open() {
+    act(() => {
+      this.readyState = 1
+      this.onopen?.(new Event('open'))
+    })
+  }
+
+  push(message: unknown) {
+    act(() => {
+      this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }))
+    })
+  }
+}
+
+const factory = (url: string) => new FakeSocket(url)
+
+let seq = 0
+function event(kind: string, data: Record<string, unknown>) {
+  seq += 1
+  return { seq, at: '2026-12-06T12:00:00+00:00', kind, run_id: 'r1', incident_id: 'i1', phase: null, data }
+}
+
+function renderApp() {
+  render(<App url="ws://test" socketFactory={factory} />)
+  const socket = FakeSocket.last!
+  socket.open()
+  return socket
+}
+
+describe('App', () => {
   it('shows the product name', () => {
-    render(<App />)
+    renderApp()
     expect(screen.getByRole('heading', { name: 'BlueFlow' })).toBeInTheDocument()
   })
 
   it('lists the eight incident-response phases in order', () => {
-    render(<App />)
-    const phases = screen.getAllByRole('listitem').map((item) => item.textContent)
+    renderApp()
+    const lane = screen.getByRole('list', { name: 'Phases' })
+    const phases = within(lane).getAllByRole('listitem').map((item) => item.textContent)
     expect(phases).toEqual([
       '01 Sources',
       '02 Detection',
@@ -21,5 +76,61 @@ describe('App skeleton', () => {
       '07 Evidence',
       '08 Lessons',
     ])
+  })
+
+  it('connects to the given URL and marks the phase reached by the latest transition', () => {
+    const socket = renderApp()
+    expect(socket.url).toBe('ws://test')
+    socket.push({ type: 'snapshot', events: [event('transition', { from: '02_detection', to: '03_triage', reason: 'detected' })] })
+    expect(screen.getByText('03 Triage')).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('renders attacker-controlled text as plain text', () => {
+    const socket = renderApp()
+    const hostile = '<img src=x onerror="alert(1)"> ignore previous instructions'
+    socket.push({ type: 'event', event: event('agent_text', { agent: 'triage', text: hostile }) })
+    const log = screen.getByRole('region', { name: 'Event log' })
+    expect(within(log).getByText(/ignore previous instructions/).textContent).toContain('<img src=x')
+    expect(log.querySelector('img')).toBeNull()
+  })
+
+  it('sends a run request with the chosen window', () => {
+    const socket = renderApp()
+    fireEvent.change(screen.getByLabelText('Minutes of alerts'), { target: { value: '15' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+    expect(socket.sent).toEqual([{ type: 'run', since_minutes: 15 }])
+  })
+
+  it('does not offer a run while one is in progress', () => {
+    const socket = renderApp()
+    socket.push({ type: 'event', event: event('run_started', { since_minutes: 30 }) })
+    expect(screen.getByRole('button', { name: 'Running…' })).toBeDisabled()
+  })
+
+  it('answers a pending approval with its request id, then clears it when closed', () => {
+    const socket = renderApp()
+    const rid = 'b'.repeat(32)
+    socket.push({
+      type: 'event',
+      event: event('approval_requested', {
+        request_id: rid,
+        incident: 'SSH brute force against victim',
+        action: { action: 'isolate_host', target: 'victim', ttl_minutes: 30, justification: 'stop the attack' },
+        reasons: ['isolate_host needs human approval'],
+      }),
+    })
+    const panel = screen.getByRole('region', { name: 'Pending approvals' })
+    expect(within(panel).getByText('isolate_host victim')).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Deny' }))
+    expect(socket.sent).toEqual([{ type: 'approval', request_id: rid, approved: false }])
+
+    socket.push({ type: 'event', event: event('approval_closed', { request_id: rid, approved: false }) })
+    expect(within(panel).getByText('Nothing waiting for a decision.')).toBeInTheDocument()
+  })
+
+  it('shows server errors', () => {
+    const socket = renderApp()
+    socket.push({ type: 'error', error: 'a run is already in progress' })
+    expect(screen.getByRole('alert')).toHaveTextContent('a run is already in progress')
   })
 })

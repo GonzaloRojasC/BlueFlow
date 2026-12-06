@@ -1,58 +1,44 @@
-import { useRef } from 'react'
-import { Background, Controls, ReactFlow, type Node } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import gsap from 'gsap'
-import { useGSAP } from '@gsap/react'
-import { PHASES, type PhaseId } from './phases'
+import { FlowGraph } from './components/FlowGraph'
+import { ApprovalPanel, EventLog, PhaseLane, RunControls } from './components/Panels'
+import { type SocketFactory, useEventStream } from './flow/useEventStream'
 import './App.css'
 
-gsap.registerPlugin(useGSAP)
+const DEFAULT_URL = import.meta.env.VITE_BLUEFLOW_WS ?? 'ws://127.0.0.1:8765'
 
-// Placeholder graph: the live graph is driven by backend events in T6.
-const initialNodes: Node[] = [
-  { id: 'orchestrator', position: { x: 0, y: 0 }, data: { label: 'Orchestrator' } },
-]
+interface AppProps {
+  url?: string
+  socketFactory?: SocketFactory
+}
 
-const activePhase: PhaseId = 'sources'
-
-function App() {
-  const lane = useRef<HTMLOListElement>(null)
-
-  // GSAP animates element contents only; React Flow owns node positions.
-  useGSAP(
-    () => {
-      gsap.to('.phase--active', {
-        scale: 1.06,
-        repeat: -1,
-        yoyo: true,
-        duration: 0.8,
-        ease: 'sine.inOut',
-      })
-    },
-    { scope: lane },
-  )
+/** Container: owns the live connection and hands plain data to the presentational parts. */
+function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
+  const { state, status, lastError, send } = useEventStream(url, socketFactory)
 
   return (
     <div className="app">
       <header className="app__header">
         <h1>BlueFlow</h1>
+        <RunControls
+          status={status}
+          run={state.run}
+          lastError={lastError}
+          onRun={(since) => send({ type: 'run', since_minutes: since })}
+        />
       </header>
-      <ol className="phase-lane" ref={lane}>
-        {PHASES.map((phase) => (
-          <li
-            key={phase.id}
-            className={phase.id === activePhase ? 'phase phase--active' : 'phase'}
-          >
-            {phase.label}
-          </li>
-        ))}
-      </ol>
-      <main className="app__graph">
-        <ReactFlow nodes={initialNodes} edges={[]} fitView>
-          <Background />
-          <Controls />
-        </ReactFlow>
-      </main>
+      <PhaseLane active={state.activePhase} />
+      <div className="app__body">
+        <main className="app__graph">
+          <FlowGraph state={state} />
+        </main>
+        <aside className="app__side">
+          <ApprovalPanel
+            approvals={state.approvals}
+            onAnswer={(requestId, approved) => send({ type: 'approval', request_id: requestId, approved })}
+          />
+          <EventLog events={state.log} />
+        </aside>
+      </div>
     </div>
   )
 }

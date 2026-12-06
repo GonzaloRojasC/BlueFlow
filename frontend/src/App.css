@@ -1,3 +1,24 @@
+:root {
+  --bg: #0f1220;
+  --panel: #171b2e;
+  --line: #2a3050;
+  --text: #e6e8f2;
+  --muted: #8b91ad;
+  --accent: #7c5cff;
+  --agent: #3aa0ff;
+  --gate: #f2a33a;
+  --tool: #34c79a;
+  --fail: #ff5d6c;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
 .app {
   display: flex;
   flex-direction: column;
@@ -5,35 +26,301 @@
 }
 
 .app__header {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
   padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .app__header h1 {
   margin: 0;
   font-size: 1.4rem;
+  letter-spacing: 0.02em;
 }
+
+/* --- run controls --- */
+
+.run-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.run-controls input {
+  width: 4.5rem;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+button {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.connection {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: var(--line);
+}
+
+.connection--open {
+  background: rgba(52, 199, 154, 0.2);
+  color: var(--tool);
+}
+
+.connection--closed {
+  background: rgba(255, 93, 108, 0.2);
+  color: var(--fail);
+}
+
+.run-summary {
+  color: var(--muted);
+}
+
+.run-error {
+  color: var(--fail);
+}
+
+/* --- phase lane --- */
 
 .phase-lane {
   display: flex;
   gap: 0.5rem;
   margin: 0;
-  padding: 0 1.25rem 0.75rem;
+  padding: 0.75rem 1.25rem;
   list-style: none;
+  overflow-x: auto;
 }
 
 .phase {
   padding: 0.35rem 0.7rem;
-  border: 1px solid #c9ced6;
+  border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 0.85rem;
   white-space: nowrap;
+  color: var(--muted);
 }
 
 .phase--active {
-  border-color: #6c5ce7;
-  background: #ece9fc;
+  border-color: var(--accent);
+  background: rgba(124, 92, 255, 0.18);
+  color: var(--text);
+}
+
+/* --- layout --- */
+
+.app__body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
 }
 
 .app__graph {
   flex: 1;
+}
+
+.app__side {
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-left: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.panel {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.panel__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* --- approvals --- */
+
+.approval {
+  padding: 0.6rem;
+  border: 1px solid var(--gate);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.approval + .approval {
+  margin-top: 0.5rem;
+}
+
+.approval p {
+  margin: 0.3rem 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.approval__buttons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.approval .approve {
+  background: var(--tool);
+  border-color: var(--tool);
+}
+
+.approval .deny {
+  background: transparent;
+  border-color: var(--fail);
+  color: var(--fail);
+}
+
+/* --- event log --- */
+
+.event-log {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.event-log ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-size: 0.75rem;
+}
+
+.event {
+  padding: 0.2rem 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.event__seq {
+  color: var(--muted);
+}
+
+.event--tool_call {
+  color: var(--tool);
+}
+
+.event--transition {
+  color: var(--accent);
+}
+
+.event--approval_requested,
+.event--action_outcome {
+  color: var(--gate);
+}
+
+.event--run_failed,
+.event--phase_finished.event--failed {
+  color: var(--fail);
+}
+
+/* --- graph --- */
+
+.react-flow {
+  --xy-background-color: var(--bg);
+  --xy-background-pattern-color: #232845;
+  --xy-edge-stroke: #3a4170;
+  --xy-handle-background-color: transparent;
+  --xy-handle-border-color: transparent;
+  --xy-controls-button-background-color: var(--panel);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-border-color: var(--line);
+}
+
+.flow-node {
+  --glow: 0;
+  --tone: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 150px;
+  padding: 0.55rem 0.75rem;
+  border: 1.5px solid var(--tone);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 0 calc(var(--glow) * 18px) var(--tone);
+}
+
+.flow-node--orchestrator {
+  --tone: var(--accent);
+}
+
+.flow-node--agent {
+  --tone: var(--agent);
+}
+
+.flow-node--gate {
+  --tone: var(--gate);
+  border-radius: 4px;
+}
+
+.flow-node--tool {
+  --tone: var(--tool);
+  min-width: 130px;
+  border-style: dashed;
+}
+
+.flow-node--failed {
+  --tone: var(--fail);
+}
+
+.flow-node--idle {
+  opacity: 0.75;
+}
+
+.flow-node__icon {
+  color: var(--tone);
+  font-size: 1.1rem;
+}
+
+.flow-node__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.flow-node__detail {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.packet-edge--active .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.packet-edge__packet {
+  fill: var(--accent);
 }
