@@ -1,0 +1,13 @@
+# Joins the Greenbone scanner to the BlueFlow lab network so it can reach the victim.
+# Used on top of the official Greenbone Community compose file that
+# scripts/setup.sh downloads into .vendor/greenbone/compose.yaml:
+#   docker compose -f .vendor/greenbone/compose.yaml -f greenbone/compose.override.yaml up -d
+# Start the main lab first: the blueflow-lab network must already exist.
+services:
+  ospd-openvas:
+    networks: [default, lab]
+
+networks:
+  lab:
+    name: blueflow-lab
+    external: true

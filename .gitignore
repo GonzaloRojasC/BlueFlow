@@ -14,5 +14,8 @@ __pycache__/
 .env.*
 !.env.example
 
+# Lab: upstream config, generated TLS certificates, downloaded compose files
+lab/.vendor/
+
 # Runtime artifacts (audit logs, evidence produced by runs)
 runs/

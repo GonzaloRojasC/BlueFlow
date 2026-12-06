@@ -1,0 +1,318 @@
+[
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "ip_v": "4",
+      "in_iface": "eth0",
+      "src_ip": "172.30.0.2",
+      "src_port": "59341",
+      "event_type": "alert",
+      "alert": {
+        "severity": "2",
+        "signature_id": "2010937",
+        "rev": "3",
+        "metadata": {
+          "updated_at": [
+            "2019_07_26"
+          ],
+          "confidence": [
+            "Medium"
+          ],
+          "created_at": [
+            "2010_07_30"
+          ],
+          "signature_severity": [
+            "Informational"
+          ]
+        },
+        "gid": "1",
+        "signature": "ET SCAN Suspicious inbound to mySQL port 3306",
+        "action": "allowed",
+        "category": "Potentially Bad Traffic"
+      },
+      "flow_id": "639872382710472.000000",
+      "dest_ip": "172.30.0.10",
+      "proto": "TCP",
+      "dest_port": "3306",
+      "pkt_src": "wire/pcap",
+      "flow": {
+        "src_ip": "172.30.0.2",
+        "src_port": "59341",
+        "pkts_toserver": "1",
+        "dest_ip": "172.30.0.10",
+        "start": "2026-12-06T02:08:02.673269+0000",
+        "bytes_toclient": "0",
+        "bytes_toserver": "58",
+        "pkts_toclient": "0",
+        "dest_port": "3306"
+      },
+      "timestamp": "2026-12-06T02:08:02.673269+0000",
+      "direction": "to_server"
+    },
+    "rule": {
+      "firedtimes": 11,
+      "mail": false,
+      "level": 3,
+      "description": "Suricata: Alert - ET SCAN Suspicious inbound to mySQL port 3306",
+      "groups": [
+        "ids",
+        "suricata"
+      ],
+      "id": "86601"
+    },
+    "decoder": {
+      "name": "json"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:03.940Z",
+    "location": "/var/log/suricata/eve.json",
+    "id": "1796522883.3130017",
+    "timestamp": "2026-12-06T02:08:03.940+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "ip_v": "4",
+      "in_iface": "eth0",
+      "src_ip": "172.30.0.2",
+      "src_port": "59341",
+      "event_type": "alert",
+      "alert": {
+        "severity": "2",
+        "signature_id": "2010939",
+        "rev": "3",
+        "metadata": {
+          "updated_at": [
+            "2019_07_26"
+          ],
+          "confidence": [
+            "Medium"
+          ],
+          "created_at": [
+            "2010_07_30"
+          ],
+          "signature_severity": [
+            "Informational"
+          ]
+        },
+        "gid": "1",
+        "signature": "ET SCAN Suspicious inbound to PostgreSQL port 5432",
+        "action": "allowed",
+        "category": "Potentially Bad Traffic"
+      },
+      "flow_id": "708364045038464.000000",
+      "dest_ip": "172.30.0.10",
+      "proto": "TCP",
+      "dest_port": "5432",
+      "pkt_src": "wire/pcap",
+      "flow": {
+        "src_ip": "172.30.0.2",
+        "src_port": "59341",
+        "pkts_toserver": "1",
+        "dest_ip": "172.30.0.10",
+        "start": "2026-12-06T02:08:02.689216+0000",
+        "bytes_toclient": "0",
+        "bytes_toserver": "58",
+        "pkts_toclient": "0",
+        "dest_port": "5432"
+      },
+      "timestamp": "2026-12-06T02:08:02.689216+0000",
+      "direction": "to_server"
+    },
+    "rule": {
+      "firedtimes": 12,
+      "mail": false,
+      "level": 3,
+      "description": "Suricata: Alert - ET SCAN Suspicious inbound to PostgreSQL port 5432",
+      "groups": [
+        "ids",
+        "suricata"
+      ],
+      "id": "86601"
+    },
+    "decoder": {
+      "name": "json"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:03.945Z",
+    "location": "/var/log/suricata/eve.json",
+    "id": "1796522883.3131832",
+    "timestamp": "2026-12-06T02:08:03.945+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "ip_v": "4",
+      "in_iface": "eth0",
+      "src_ip": "172.30.0.2",
+      "src_port": "59341",
+      "event_type": "alert",
+      "alert": {
+        "severity": "2",
+        "signature_id": "2010936",
+        "rev": "3",
+        "metadata": {
+          "updated_at": [
+            "2019_07_26"
+          ],
+          "confidence": [
+            "Medium"
+          ],
+          "created_at": [
+            "2010_07_30"
+          ],
+          "signature_severity": [
+            "Informational"
+          ]
+        },
+        "gid": "1",
+        "signature": "ET SCAN Suspicious inbound to Oracle SQL port 1521",
+        "action": "allowed",
+        "category": "Potentially Bad Traffic"
+      },
+      "flow_id": "675770113451602.000000",
+      "dest_ip": "172.30.0.10",
+      "proto": "TCP",
+      "dest_port": "1521",
+      "pkt_src": "wire/pcap",
+      "flow": {
+        "src_ip": "172.30.0.2",
+        "src_port": "59341",
+        "pkts_toserver": "1",
+        "dest_ip": "172.30.0.10",
+        "start": "2026-12-06T02:08:02.681627+0000",
+        "bytes_toclient": "0",
+        "bytes_toserver": "58",
+        "pkts_toclient": "0",
+        "dest_port": "1521"
+      },
+      "timestamp": "2026-12-06T02:08:02.681627+0000",
+      "direction": "to_server"
+    },
+    "rule": {
+      "firedtimes": 13,
+      "mail": false,
+      "level": 3,
+      "description": "Suricata: Alert - ET SCAN Suspicious inbound to Oracle SQL port 1521",
+      "groups": [
+        "ids",
+        "suricata"
+      ],
+      "id": "86601"
+    },
+    "decoder": {
+      "name": "json"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:03.945Z",
+    "location": "/var/log/suricata/eve.json",
+    "id": "1796522883.3133662",
+    "timestamp": "2026-12-06T02:08:03.945+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "ip_v": "4",
+      "in_iface": "eth0",
+      "src_ip": "172.30.0.2",
+      "src_port": "59341",
+      "event_type": "alert",
+      "alert": {
+        "severity": "2",
+        "signature_id": "2010935",
+        "rev": "3",
+        "metadata": {
+          "updated_at": [
+            "2019_07_26"
+          ],
+          "confidence": [
+            "Medium"
+          ],
+          "created_at": [
+            "2010_07_30"
+          ],
+          "signature_severity": [
+            "Informational"
+          ]
+        },
+        "gid": "1",
+        "signature": "ET SCAN Suspicious inbound to MSSQL port 1433",
+        "action": "allowed",
+        "category": "Potentially Bad Traffic"
+      },
+      "flow_id": "697213107621010.000000",
+      "dest_ip": "172.30.0.10",
+      "proto": "TCP",
+      "dest_port": "1433",
+      "pkt_src": "wire/pcap",
+      "flow": {
+        "src_ip": "172.30.0.2",
+        "src_port": "59341",
+        "pkts_toserver": "1",
+        "dest_ip": "172.30.0.10",
+        "start": "2026-12-06T02:08:02.686620+0000",
+        "bytes_toclient": "0",
+        "bytes_toserver": "58",
+        "pkts_toclient": "0",
+        "dest_port": "1433"
+      },
+      "timestamp": "2026-12-06T02:08:02.686620+0000",
+      "direction": "to_server"
+    },
+    "rule": {
+      "firedtimes": 14,
+      "mail": false,
+      "level": 3,
+      "description": "Suricata: Alert - ET SCAN Suspicious inbound to MSSQL port 1433",
+      "groups": [
+        "ids",
+        "suricata"
+      ],
+      "id": "86601"
+    },
+    "decoder": {
+      "name": "json"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:03.945Z",
+    "location": "/var/log/suricata/eve.json",
+    "id": "1796522883.3135492",
+    "timestamp": "2026-12-06T02:08:03.945+0000"
+  }
+]

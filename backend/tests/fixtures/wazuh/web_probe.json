@@ -1,0 +1,841 @@
+[
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "protocol": "GET",
+      "srcip": "172.30.0.2",
+      "id": "400",
+      "url": "/../../etc/passwd"
+    },
+    "rule": {
+      "firedtimes": 3,
+      "mail": false,
+      "level": 6,
+      "pci_dss": [
+        "6.5",
+        "11.4",
+        "6.5.1"
+      ],
+      "tsc": [
+        "CC6.6",
+        "CC7.1",
+        "CC8.1",
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "Common web attack.",
+      "groups": [
+        "web",
+        "accesslog",
+        "attack"
+      ],
+      "mitre": {
+        "technique": [
+          "Process Injection",
+          "File and Directory Discovery",
+          "Exploit Public-Facing Application"
+        ],
+        "id": [
+          "T1055",
+          "T1083",
+          "T1190"
+        ],
+        "tactic": [
+          "Defense Evasion",
+          "Privilege Escalation",
+          "Discovery",
+          "Initial Access"
+        ]
+      },
+      "id": "31104",
+      "nist_800_53": [
+        "SA.11",
+        "SI.4"
+      ],
+      "gdpr": [
+        "IV_35.7.d"
+      ]
+    },
+    "decoder": {
+      "name": "web-accesslog"
+    },
+    "full_log": "172.30.0.2 - - [06/Dec/2026:02:08:28 +0000] \"GET /../../etc/passwd HTTP/1.1\" 400 166 \"-\" \"-\"",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.944Z",
+    "location": "/var/log/nginx/access.log",
+    "id": "1796522909.3137307",
+    "timestamp": "2026-12-06T02:08:29.944+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "protocol": "GET",
+      "srcip": "172.30.0.2",
+      "id": "404",
+      "url": "/index.php?file=../../../../etc/passwd"
+    },
+    "rule": {
+      "firedtimes": 4,
+      "mail": false,
+      "level": 6,
+      "pci_dss": [
+        "6.5",
+        "11.4",
+        "6.5.1"
+      ],
+      "tsc": [
+        "CC6.6",
+        "CC7.1",
+        "CC8.1",
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "Common web attack.",
+      "groups": [
+        "web",
+        "accesslog",
+        "attack"
+      ],
+      "mitre": {
+        "technique": [
+          "Process Injection",
+          "File and Directory Discovery",
+          "Exploit Public-Facing Application"
+        ],
+        "id": [
+          "T1055",
+          "T1083",
+          "T1190"
+        ],
+        "tactic": [
+          "Defense Evasion",
+          "Privilege Escalation",
+          "Discovery",
+          "Initial Access"
+        ]
+      },
+      "id": "31104",
+      "nist_800_53": [
+        "SA.11",
+        "SI.4"
+      ],
+      "gdpr": [
+        "IV_35.7.d"
+      ]
+    },
+    "decoder": {
+      "name": "web-accesslog"
+    },
+    "full_log": "172.30.0.2 - - [06/Dec/2026:02:08:28 +0000] \"GET /index.php?file=../../../../etc/passwd HTTP/1.1\" 404 162 \"-\" \"curl/8.14.1\"",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.944Z",
+    "location": "/var/log/nginx/access.log",
+    "id": "1796522909.3137739",
+    "timestamp": "2026-12-06T02:08:29.944+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "protocol": "GET",
+      "srcip": "172.30.0.2",
+      "id": "404",
+      "url": "/.git/config"
+    },
+    "rule": {
+      "firedtimes": 6,
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "6.5",
+        "11.4"
+      ],
+      "tsc": [
+        "CC6.6",
+        "CC7.1",
+        "CC8.1",
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "Web server 400 error code.",
+      "groups": [
+        "web",
+        "accesslog",
+        "attack"
+      ],
+      "id": "31101",
+      "nist_800_53": [
+        "SA.11",
+        "SI.4"
+      ],
+      "gdpr": [
+        "IV_35.7.d"
+      ]
+    },
+    "decoder": {
+      "name": "web-accesslog"
+    },
+    "full_log": "172.30.0.2 - - [06/Dec/2026:02:08:28 +0000] \"GET /.git/config HTTP/1.1\" 404 162 \"-\" \"curl/8.14.1\"",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.947Z",
+    "location": "/var/log/nginx/access.log",
+    "id": "1796522909.3138202",
+    "timestamp": "2026-12-06T02:08:29.947+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "protocol": "GET",
+      "srcip": "172.30.0.2",
+      "id": "404",
+      "url": "/.env"
+    },
+    "rule": {
+      "firedtimes": 7,
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "6.5",
+        "11.4"
+      ],
+      "tsc": [
+        "CC6.6",
+        "CC7.1",
+        "CC8.1",
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "Web server 400 error code.",
+      "groups": [
+        "web",
+        "accesslog",
+        "attack"
+      ],
+      "id": "31101",
+      "nist_800_53": [
+        "SA.11",
+        "SI.4"
+      ],
+      "gdpr": [
+        "IV_35.7.d"
+      ]
+    },
+    "decoder": {
+      "name": "web-accesslog"
+    },
+    "full_log": "172.30.0.2 - - [06/Dec/2026:02:08:28 +0000] \"GET /.env HTTP/1.1\" 404 162 \"-\" \"curl/8.14.1\"",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.948Z",
+    "location": "/var/log/nginx/access.log",
+    "id": "1796522909.3138633",
+    "timestamp": "2026-12-06T02:08:29.948+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "protocol": "GET",
+      "srcip": "172.30.0.2",
+      "id": "404",
+      "url": "/wp-login.php"
+    },
+    "rule": {
+      "firedtimes": 8,
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "6.5",
+        "11.4"
+      ],
+      "tsc": [
+        "CC6.6",
+        "CC7.1",
+        "CC8.1",
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "Web server 400 error code.",
+      "groups": [
+        "web",
+        "accesslog",
+        "attack"
+      ],
+      "id": "31101",
+      "nist_800_53": [
+        "SA.11",
+        "SI.4"
+      ],
+      "gdpr": [
+        "IV_35.7.d"
+      ]
+    },
+    "decoder": {
+      "name": "web-accesslog"
+    },
+    "full_log": "172.30.0.2 - - [06/Dec/2026:02:08:28 +0000] \"GET /wp-login.php HTTP/1.1\" 404 162 \"-\" \"curl/8.14.1\"",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.951Z",
+    "location": "/var/log/nginx/access.log",
+    "id": "1796522909.3139057",
+    "timestamp": "2026-12-06T02:08:29.951+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "protocol": "GET",
+      "srcip": "172.30.0.2",
+      "id": "404",
+      "url": "/phpmyadmin/"
+    },
+    "rule": {
+      "firedtimes": 9,
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "6.5",
+        "11.4"
+      ],
+      "tsc": [
+        "CC6.6",
+        "CC7.1",
+        "CC8.1",
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "Web server 400 error code.",
+      "groups": [
+        "web",
+        "accesslog",
+        "attack"
+      ],
+      "id": "31101",
+      "nist_800_53": [
+        "SA.11",
+        "SI.4"
+      ],
+      "gdpr": [
+        "IV_35.7.d"
+      ]
+    },
+    "decoder": {
+      "name": "web-accesslog"
+    },
+    "full_log": "172.30.0.2 - - [06/Dec/2026:02:08:28 +0000] \"GET /phpmyadmin/ HTTP/1.1\" 404 162 \"-\" \"curl/8.14.1\"",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.952Z",
+    "location": "/var/log/nginx/access.log",
+    "id": "1796522909.3139489",
+    "timestamp": "2026-12-06T02:08:29.952+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "protocol": "GET",
+      "srcip": "172.30.0.2",
+      "id": "404",
+      "url": "/cgi-bin/test.cgi"
+    },
+    "rule": {
+      "firedtimes": 10,
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "6.5",
+        "11.4"
+      ],
+      "tsc": [
+        "CC6.6",
+        "CC7.1",
+        "CC8.1",
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "Web server 400 error code.",
+      "groups": [
+        "web",
+        "accesslog",
+        "attack"
+      ],
+      "id": "31101",
+      "nist_800_53": [
+        "SA.11",
+        "SI.4"
+      ],
+      "gdpr": [
+        "IV_35.7.d"
+      ]
+    },
+    "decoder": {
+      "name": "web-accesslog"
+    },
+    "full_log": "172.30.0.2 - - [06/Dec/2026:02:08:28 +0000] \"GET /cgi-bin/test.cgi HTTP/1.1\" 404 162 \"-\" \"curl/8.14.1\"",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.955Z",
+    "location": "/var/log/nginx/access.log",
+    "id": "1796522909.3139920",
+    "timestamp": "2026-12-06T02:08:29.955+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "protocol": "GET",
+      "srcip": "172.30.0.2",
+      "id": "200",
+      "url": "/?q=<script>alert(1)</script>"
+    },
+    "rule": {
+      "firedtimes": 2,
+      "mail": false,
+      "level": 6,
+      "pci_dss": [
+        "6.5",
+        "11.4"
+      ],
+      "tsc": [
+        "CC6.6",
+        "CC7.1",
+        "CC8.1",
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "A web attack returned code 200 (success).",
+      "groups": [
+        "web",
+        "accesslog",
+        "attack"
+      ],
+      "mitre": {
+        "technique": [
+          "Exploit Public-Facing Application"
+        ],
+        "id": [
+          "T1190"
+        ],
+        "tactic": [
+          "Initial Access"
+        ]
+      },
+      "id": "31106",
+      "nist_800_53": [
+        "SA.11",
+        "SI.4"
+      ],
+      "gdpr": [
+        "IV_35.7.d"
+      ]
+    },
+    "decoder": {
+      "name": "web-accesslog"
+    },
+    "full_log": "172.30.0.2 - - [06/Dec/2026:02:08:28 +0000] \"GET /?q=<script>alert(1)</script> HTTP/1.1\" 200 615 \"-\" \"curl/8.14.1\"",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.957Z",
+    "location": "/var/log/nginx/access.log",
+    "id": "1796522909.3140356",
+    "timestamp": "2026-12-06T02:08:29.957+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "tx_id": "0",
+      "app_proto": "http",
+      "ip_v": "4",
+      "in_iface": "eth0",
+      "src_ip": "172.30.0.2",
+      "src_port": "41574",
+      "event_type": "alert",
+      "alert": {
+        "severity": "2",
+        "signature_id": "2049400",
+        "rev": "1",
+        "metadata": {
+          "performance_impact": [
+            "Low"
+          ],
+          "affected_product": [
+            "Linux"
+          ],
+          "attack_target": [
+            "Web_Server"
+          ],
+          "updated_at": [
+            "2023_11_29"
+          ],
+          "confidence": [
+            "High"
+          ],
+          "created_at": [
+            "2023_11_29"
+          ],
+          "signature_severity": [
+            "Informational"
+          ],
+          "deployment": [
+            "SSLDecrypt",
+            "Perimeter"
+          ]
+        },
+        "gid": "1",
+        "signature": "ET WEB_SERVER /etc/passwd Detected in URI",
+        "action": "allowed",
+        "category": "Attempted Information Leak"
+      },
+      "ts_progress": "request_complete",
+      "flow_id": "1194900198442854.000000",
+      "dest_ip": "172.30.0.10",
+      "proto": "TCP",
+      "http": {
+        "hostname": "victim",
+        "protocol": "HTTP/1.1",
+        "http_method": "GET",
+        "http_content_type": "text/html",
+        "length": "166",
+        "url": "/../../etc/passwd",
+        "http_user_agent": "curl/8.14.1",
+        "status": "400"
+      },
+      "tc_progress": "response_complete",
+      "dest_port": "80",
+      "pkt_src": "wire/pcap",
+      "flow": {
+        "src_ip": "172.30.0.2",
+        "src_port": "41574",
+        "pkts_toserver": "4",
+        "dest_ip": "172.30.0.10",
+        "start": "2026-12-06T02:08:28.147137+0000",
+        "bytes_toclient": "533",
+        "bytes_toserver": "358",
+        "pkts_toclient": "3",
+        "dest_port": "80"
+      },
+      "timestamp": "2026-12-06T02:08:28.147345+0000",
+      "direction": "to_server"
+    },
+    "rule": {
+      "firedtimes": 15,
+      "mail": false,
+      "level": 3,
+      "description": "Suricata: Alert - ET WEB_SERVER /etc/passwd Detected in URI",
+      "groups": [
+        "ids",
+        "suricata"
+      ],
+      "id": "86601"
+    },
+    "decoder": {
+      "name": "json"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.959Z",
+    "location": "/var/log/suricata/eve.json",
+    "id": "1796522909.3140819",
+    "timestamp": "2026-12-06T02:08:29.959+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "tx_id": "0",
+      "app_proto": "http",
+      "ip_v": "4",
+      "in_iface": "eth0",
+      "src_ip": "172.30.0.2",
+      "src_port": "41576",
+      "event_type": "alert",
+      "alert": {
+        "severity": "2",
+        "signature_id": "2049400",
+        "rev": "1",
+        "metadata": {
+          "performance_impact": [
+            "Low"
+          ],
+          "affected_product": [
+            "Linux"
+          ],
+          "attack_target": [
+            "Web_Server"
+          ],
+          "updated_at": [
+            "2023_11_29"
+          ],
+          "confidence": [
+            "High"
+          ],
+          "created_at": [
+            "2023_11_29"
+          ],
+          "signature_severity": [
+            "Informational"
+          ],
+          "deployment": [
+            "SSLDecrypt",
+            "Perimeter"
+          ]
+        },
+        "gid": "1",
+        "signature": "ET WEB_SERVER /etc/passwd Detected in URI",
+        "action": "allowed",
+        "category": "Attempted Information Leak"
+      },
+      "ts_progress": "request_complete",
+      "flow_id": "1209999692866909.000000",
+      "dest_ip": "172.30.0.10",
+      "proto": "TCP",
+      "http": {
+        "hostname": "victim",
+        "protocol": "HTTP/1.1",
+        "http_method": "GET",
+        "http_content_type": "text/html",
+        "length": "162",
+        "url": "/index.php?file=../../../../etc/passwd",
+        "http_user_agent": "curl/8.14.1",
+        "status": "404"
+      },
+      "tc_progress": "response_complete",
+      "dest_port": "80",
+      "pkt_src": "wire/pcap",
+      "flow": {
+        "src_ip": "172.30.0.2",
+        "src_port": "41576",
+        "pkts_toserver": "4",
+        "dest_ip": "172.30.0.10",
+        "start": "2026-12-06T02:08:28.150653+0000",
+        "bytes_toclient": "532",
+        "bytes_toserver": "379",
+        "pkts_toclient": "3",
+        "dest_port": "80"
+      },
+      "timestamp": "2026-12-06T02:08:28.150849+0000",
+      "direction": "to_server"
+    },
+    "rule": {
+      "firedtimes": 16,
+      "mail": false,
+      "level": 3,
+      "description": "Suricata: Alert - ET WEB_SERVER /etc/passwd Detected in URI",
+      "groups": [
+        "ids",
+        "suricata"
+      ],
+      "id": "86601"
+    },
+    "decoder": {
+      "name": "json"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.966Z",
+    "location": "/var/log/suricata/eve.json",
+    "id": "1796522909.3143506",
+    "timestamp": "2026-12-06T02:08:29.966+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "tx_id": "0",
+      "app_proto": "http",
+      "ip_v": "4",
+      "in_iface": "eth0",
+      "src_ip": "172.30.0.2",
+      "src_port": "41612",
+      "event_type": "alert",
+      "alert": {
+        "severity": "1",
+        "signature_id": "2009714",
+        "rev": "9",
+        "metadata": {
+          "affected_product": [
+            "Web_Server_Applications"
+          ],
+          "attack_target": [
+            "Web_Server"
+          ],
+          "updated_at": [
+            "2024_03_06"
+          ],
+          "confidence": [
+            "Medium"
+          ],
+          "created_at": [
+            "2010_07_30"
+          ],
+          "tag": [
+            "Cross_Site_Scripting",
+            "XSS"
+          ],
+          "signature_severity": [
+            "Major"
+          ],
+          "deployment": [
+            "Datacenter"
+          ]
+        },
+        "gid": "1",
+        "signature": "ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt",
+        "action": "allowed",
+        "category": "Web Application Attack"
+      },
+      "ts_progress": "request_complete",
+      "flow_id": "1305425031922806.000000",
+      "dest_ip": "172.30.0.10",
+      "proto": "TCP",
+      "http": {
+        "hostname": "victim",
+        "protocol": "HTTP/1.1",
+        "http_method": "GET",
+        "http_content_type": "text/html",
+        "length": "615",
+        "url": "/?q=<script>alert(1)</script>",
+        "http_user_agent": "curl/8.14.1",
+        "status": "200"
+      },
+      "tc_progress": "response_complete",
+      "dest_port": "80",
+      "pkt_src": "wire/pcap",
+      "flow": {
+        "src_ip": "172.30.0.2",
+        "src_port": "41612",
+        "pkts_toserver": "4",
+        "dest_ip": "172.30.0.10",
+        "start": "2026-12-06T02:08:28.172870+0000",
+        "bytes_toclient": "1068",
+        "bytes_toserver": "370",
+        "pkts_toclient": "3",
+        "dest_port": "80"
+      },
+      "timestamp": "2026-12-06T02:08:28.173038+0000",
+      "direction": "to_server"
+    },
+    "rule": {
+      "firedtimes": 18,
+      "mail": false,
+      "level": 3,
+      "description": "Suricata: Alert - ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt",
+      "groups": [
+        "ids",
+        "suricata"
+      ],
+      "id": "86601"
+    },
+    "decoder": {
+      "name": "json"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:08:29.990Z",
+    "location": "/var/log/suricata/eve.json",
+    "id": "1796522909.3148877",
+    "timestamp": "2026-12-06T02:08:29.990+0000"
+  }
+]

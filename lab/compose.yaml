@@ -1,0 +1,164 @@
+# BlueFlow lab: Wazuh single-node, an instrumented victim, Suricata and an attacker.
+# Wazuh services are adapted from wazuh/wazuh-docker v4.14.11 single-node (GPLv2):
+# published ports are bound to 127.0.0.1 and the dashboard moves to 8443 so it
+# does not clash with Greenbone's web UI on 443. Run scripts/setup.sh first: it
+# fetches the upstream config and generates the TLS certificates into .vendor/.
+name: blueflow-lab
+
+services:
+  wazuh.manager:
+    image: wazuh/wazuh-manager:4.14.11
+    hostname: wazuh.manager
+    restart: unless-stopped
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 655360, hard: 655360 }
+    ports:
+      - "127.0.0.1:55000:55000" # Wazuh API (read by BlueFlow tools)
+    environment:
+      - INDEXER_URL=https://wazuh.indexer:9200
+      - INDEXER_USERNAME=admin
+      - INDEXER_PASSWORD=SecretPassword
+      - FILEBEAT_SSL_VERIFICATION_MODE=full
+      - SSL_CERTIFICATE_AUTHORITIES=/etc/ssl/root-ca.pem
+      - SSL_CERTIFICATE=/etc/ssl/filebeat.pem
+      - SSL_KEY=/etc/ssl/filebeat.key
+      - API_USERNAME=wazuh-wui
+      - API_PASSWORD=MyS3cr37P450r.*-
+    volumes:
+      - wazuh_api_configuration:/var/ossec/api/configuration
+      - wazuh_etc:/var/ossec/etc
+      - wazuh_logs:/var/ossec/logs
+      - wazuh_queue:/var/ossec/queue
+      - wazuh_var_multigroups:/var/ossec/var/multigroups
+      - wazuh_integrations:/var/ossec/integrations
+      - wazuh_active_response:/var/ossec/active-response/bin
+      - wazuh_agentless:/var/ossec/agentless
+      - wazuh_wodles:/var/ossec/wodles
+      - filebeat_etc:/etc/filebeat
+      - filebeat_var:/var/lib/filebeat
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/root-ca-manager.pem:/etc/ssl/root-ca.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/wazuh.manager.pem:/etc/ssl/filebeat.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/wazuh.manager-key.pem:/etc/ssl/filebeat.key
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_cluster/wazuh_manager.conf:/wazuh-config-mount/etc/ossec.conf
+    networks: [lab]
+
+  wazuh.indexer:
+    image: wazuh/wazuh-indexer:4.14.11
+    hostname: wazuh.indexer
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9200:9200" # alert queries and fixture recording
+    environment:
+      - "OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    volumes:
+      - wazuh-indexer-data:/var/lib/wazuh-indexer
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/root-ca.pem:/usr/share/wazuh-indexer/config/certs/root-ca.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/wazuh.indexer-key.pem:/usr/share/wazuh-indexer/config/certs/wazuh.indexer.key
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/wazuh.indexer.pem:/usr/share/wazuh-indexer/config/certs/wazuh.indexer.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/admin.pem:/usr/share/wazuh-indexer/config/certs/admin.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/admin-key.pem:/usr/share/wazuh-indexer/config/certs/admin-key.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer/wazuh.indexer.yml:/usr/share/wazuh-indexer/config/opensearch.yml
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer/internal_users.yml:/usr/share/wazuh-indexer/config/opensearch-security/internal_users.yml
+    networks: [lab]
+
+  wazuh.dashboard:
+    image: wazuh/wazuh-dashboard:4.14.11
+    hostname: wazuh.dashboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8443:5601"
+    environment:
+      - INDEXER_USERNAME=admin
+      - INDEXER_PASSWORD=SecretPassword
+      - WAZUH_API_URL=https://wazuh.manager
+      - DASHBOARD_USERNAME=kibanaserver
+      - DASHBOARD_PASSWORD=kibanaserver
+      - API_USERNAME=wazuh-wui
+      - API_PASSWORD=MyS3cr37P450r.*-
+    volumes:
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/wazuh.dashboard.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/wazuh.dashboard-key.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard-key.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/root-ca.pem:/usr/share/wazuh-dashboard/certs/root-ca.pem
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_dashboard/opensearch_dashboards.yml:/usr/share/wazuh-dashboard/config/opensearch_dashboards.yml
+      - ./.vendor/wazuh-docker/single-node/config/wazuh_dashboard/wazuh.yml:/usr/share/wazuh-dashboard/data/wazuh/config/wazuh.yml
+      - wazuh-dashboard-config:/usr/share/wazuh-dashboard/data/wazuh/config
+      - wazuh-dashboard-custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom
+    depends_on: [wazuh.indexer, wazuh.manager]
+    networks: [lab]
+
+  # Instrumented target: sshd + nginx, Wazuh agent shipping auth, web and Suricata logs.
+  victim:
+    build: ./victim
+    hostname: victim
+    restart: unless-stopped
+    init: true # reap the sshd children of brute-force attempts
+    environment:
+      - VICTIM_PASSWORD=${VICTIM_PASSWORD:?set VICTIM_PASSWORD in lab/.env}
+    cap_add:
+      - NET_ADMIN # iptables for Wazuh active response (firewall-drop)
+    volumes:
+      - suricata-logs:/var/log/suricata:ro
+      - victim-agent-keys:/agent-keys
+    depends_on: [wazuh.manager]
+    networks:
+      lab:
+        ipv4_address: 172.30.0.10 # fixed: Suricata HOME_NET and response allowlists use it
+
+  # IDS sharing the victim's network namespace, so it sees all of the victim's traffic.
+  suricata:
+    image: jasonish/suricata:8.0
+    restart: unless-stopped
+    network_mode: service:victim
+    cap_add: [NET_ADMIN, NET_RAW, SYS_NICE]
+    # HOME_NET is only the victim; with the default RFC 1918 value the attacker
+    # counts as internal and inbound signatures such as ET SCAN never fire.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        suricata-update --no-test || true;
+        exec /docker-entrypoint.sh -i eth0
+        --set vars.address-groups.HOME_NET=[172.30.0.10/32]
+    volumes:
+      - suricata-logs:/var/log/suricata
+      - suricata-rules:/var/lib/suricata
+    depends_on: [victim]
+
+  # Scenario runner. Lab-only: it targets the victim on the isolated lab network.
+  attacker:
+    build: ./attacker
+    hostname: attacker
+    restart: unless-stopped
+    volumes:
+      - ./scenarios:/scenarios:ro
+    networks: [lab]
+
+networks:
+  lab:
+    name: blueflow-lab
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  wazuh_api_configuration:
+  wazuh_etc:
+  wazuh_logs:
+  wazuh_queue:
+  wazuh_var_multigroups:
+  wazuh_integrations:
+  wazuh_active_response:
+  wazuh_agentless:
+  wazuh_wodles:
+  filebeat_etc:
+  filebeat_var:
+  wazuh-indexer-data:
+  wazuh-dashboard-config:
+  wazuh-dashboard-custom:
+  suricata-logs:
+  suricata-rules:
+  victim-agent-keys:

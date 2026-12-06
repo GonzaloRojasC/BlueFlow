@@ -1,0 +1,1928 @@
+[
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:06:56.936554+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 12,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:06:56.936554+00:00 victim sshd[1780]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:06:57.927Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522817.3112700",
+    "timestamp": "2026-12-06T02:06:57.927+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:06:59.125837+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "49828"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 12,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:06:59.125837+00:00 victim sshd[1780]: Failed password for lab from 172.30.0.2 port 49828 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:06:59.927Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522819.3113242",
+    "timestamp": "2026-12-06T02:06:59.927+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:01.382865+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 13,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:01.382865+00:00 victim sshd[1782]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:01.927Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522821.3113729",
+    "timestamp": "2026-12-06T02:07:01.927+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:03.592057+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "49834"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 13,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:03.592057+00:00 victim sshd[1782]: Failed password for lab from 172.30.0.2 port 49834 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:03.931Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522823.3114271",
+    "timestamp": "2026-12-06T02:07:03.931+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:05.816656+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 14,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:05.816656+00:00 victim sshd[1784]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:05.931Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522825.3114758",
+    "timestamp": "2026-12-06T02:07:05.931+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:08.241589+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "51778"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 14,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:08.241589+00:00 victim sshd[1784]: Failed password for lab from 172.30.0.2 port 51778 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:09.931Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522829.3115300",
+    "timestamp": "2026-12-06T02:07:09.931+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 10,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5",
+        "11.4"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: Multiple failed logins in a small period of time.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failures"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7",
+        "SI.4"
+      ],
+      "frequency": 8,
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 2,
+      "mitre": {
+        "technique": [
+          "Brute Force"
+        ],
+        "id": [
+          "T1110"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5551",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "full_log": "2026-12-06T02:07:10.306640+00:00 victim sshd[1786]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "id": "1796522831.3115787",
+    "timestamp": "2026-12-06T02:07:11.932+0000",
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:10.306640+00:00"
+    },
+    "previous_output": "2026-12-06T02:07:05.816656+00:00 victim sshd[1784]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:07:01.382865+00:00 victim sshd[1782]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:06:56.936554+00:00 victim sshd[1780]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:05:50.570975+00:00 victim sshd[1778]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:05:46.126896+00:00 victim sshd[1776]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:05:43.865010+00:00 victim sshd[1774]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:05:41.588682+00:00 victim sshd[1772]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:11.932Z",
+    "location": "/var/log/auth.log"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "51784"
+    },
+    "rule": {
+      "mail": false,
+      "level": 10,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "11.4",
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: brute force trying to get access to the system. Authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failures"
+      ],
+      "nist_800_53": [
+        "SI.4",
+        "AU.14",
+        "AC.7"
+      ],
+      "frequency": 8,
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 2,
+      "mitre": {
+        "technique": [
+          "Brute Force"
+        ],
+        "id": [
+          "T1110"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5763"
+    },
+    "full_log": "2026-12-06T02:07:12.083357+00:00 victim sshd[1786]: Failed password for lab from 172.30.0.2 port 51784 ssh2",
+    "id": "1796522833.3117520",
+    "timestamp": "2026-12-06T02:07:13.932+0000",
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:12.083357+00:00"
+    },
+    "previous_output": "2026-12-06T02:07:08.241589+00:00 victim sshd[1784]: Failed password for lab from 172.30.0.2 port 51778 ssh2\n2026-12-06T02:07:03.592057+00:00 victim sshd[1782]: Failed password for lab from 172.30.0.2 port 49834 ssh2\n2026-12-06T02:06:59.125837+00:00 victim sshd[1780]: Failed password for lab from 172.30.0.2 port 49828 ssh2\n2026-12-06T02:05:52.364331+00:00 victim sshd[1778]: Failed password for lab from 172.30.0.2 port 41764 ssh2\n2026-12-06T02:05:48.371757+00:00 victim sshd[1776]: Failed password for lab from 172.30.0.2 port 41758 ssh2\n2026-12-06T02:05:45.698148+00:00 victim sshd[1774]: Failed password for lab from 172.30.0.2 port 33324 ssh2\n2026-12-06T02:05:43.481773+00:00 victim sshd[1772]: Failed password for lab from 172.30.0.2 port 33312 ssh2",
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:13.932Z",
+    "location": "/var/log/auth.log"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:12.569362+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 15,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:12.569362+00:00 victim sshd[1788]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:13.934Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522833.3118834",
+    "timestamp": "2026-12-06T02:07:13.934+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:14.622818+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "51800"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 15,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:14.622818+00:00 victim sshd[1788]: Failed password for lab from 172.30.0.2 port 51800 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:15.932Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522835.3119376",
+    "timestamp": "2026-12-06T02:07:15.932+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:14.829219+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 16,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:14.829219+00:00 victim sshd[1790]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:15.935Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522835.3119863",
+    "timestamp": "2026-12-06T02:07:15.935+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:16.822666+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "51802"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 16,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:16.822666+00:00 victim sshd[1790]: Failed password for lab from 172.30.0.2 port 51802 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:17.932Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522837.3120405",
+    "timestamp": "2026-12-06T02:07:17.932+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:17.122942+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 17,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:17.122942+00:00 victim sshd[1792]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:17.937Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522837.3120892",
+    "timestamp": "2026-12-06T02:07:17.937+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:19.527823+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "39338"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 17,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:19.527823+00:00 victim sshd[1792]: Failed password for lab from 172.30.0.2 port 39338 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:19.932Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522839.3121434",
+    "timestamp": "2026-12-06T02:07:19.932+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:21.555308+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 18,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:21.555308+00:00 victim sshd[1794]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:21.976Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522841.3121921",
+    "timestamp": "2026-12-06T02:07:21.976+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:23.176182+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "39344"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 18,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:23.176182+00:00 victim sshd[1794]: Failed password for lab from 172.30.0.2 port 39344 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:23.933Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522843.3122463",
+    "timestamp": "2026-12-06T02:07:23.933+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:23.824603+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 19,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:23.824603+00:00 victim sshd[1796]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:23.935Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522843.3122950",
+    "timestamp": "2026-12-06T02:07:23.935+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:25.386580+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "39354"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 19,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:25.386580+00:00 victim sshd[1796]: Failed password for lab from 172.30.0.2 port 39354 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:25.933Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522845.3125252",
+    "timestamp": "2026-12-06T02:07:25.933+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:26.101682+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 20,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:26.101682+00:00 victim sshd[1798]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:27.933Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522847.3125739",
+    "timestamp": "2026-12-06T02:07:27.933+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:28.075022+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "40686"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 20,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:28.075022+00:00 victim sshd[1798]: Failed password for lab from 172.30.0.2 port 40686 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:29.935Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522849.3126281",
+    "timestamp": "2026-12-06T02:07:29.935+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:28.372952+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: User login failed.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 21,
+      "mitre": {
+        "technique": [
+          "Password Guessing"
+        ],
+        "id": [
+          "T1110.001"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5503",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "full_log": "2026-12-06T02:07:28.372952+00:00 victim sshd[1800]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:29.937Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522849.3126768",
+    "timestamp": "2026-12-06T02:07:29.937+0000"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:30.620761+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "40692"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 21,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:30.620761+00:00 victim sshd[1800]: Failed password for lab from 172.30.0.2 port 40692 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:31.934Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522851.3127310",
+    "timestamp": "2026-12-06T02:07:31.934+0000"
+  },
+  {
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "data": {
+      "uid": "0",
+      "srcip": "172.30.0.2",
+      "euid": "0",
+      "dstuser": "lab",
+      "tty": "ssh"
+    },
+    "rule": {
+      "mail": false,
+      "level": 10,
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5",
+        "11.4"
+      ],
+      "hipaa": [
+        "164.312.b"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "PAM: Multiple failed logins in a small period of time.",
+      "groups": [
+        "pam",
+        "syslog",
+        "authentication_failures"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7",
+        "SI.4"
+      ],
+      "frequency": 8,
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 3,
+      "mitre": {
+        "technique": [
+          "Brute Force"
+        ],
+        "id": [
+          "T1110"
+        ],
+        "tactic": [
+          "Credential Access"
+        ]
+      },
+      "id": "5551",
+      "gpg13": [
+        "7.8"
+      ]
+    },
+    "full_log": "2026-12-06T02:07:32.830819+00:00 victim sshd[1802]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "id": "1796522853.3127797",
+    "timestamp": "2026-12-06T02:07:33.934+0000",
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:32.830819+00:00"
+    },
+    "previous_output": "2026-12-06T02:07:28.372952+00:00 victim sshd[1800]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:07:26.101682+00:00 victim sshd[1798]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:07:23.824603+00:00 victim sshd[1796]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:07:21.555308+00:00 victim sshd[1794]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:07:17.122942+00:00 victim sshd[1792]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:07:14.829219+00:00 victim sshd[1790]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab\n2026-12-06T02:07:12.569362+00:00 victim sshd[1788]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.2  user=lab",
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "decoder": {
+      "name": "pam"
+    },
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:33.934Z",
+    "location": "/var/log/auth.log"
+  },
+  {
+    "predecoder": {
+      "program_name": "sshd",
+      "timestamp": "2026-12-06T02:07:34.964392+00:00"
+    },
+    "agent": {
+      "ip": "172.30.0.10",
+      "name": "victim",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "srcip": "172.30.0.2",
+      "dstuser": "lab",
+      "srcport": "40696"
+    },
+    "rule": {
+      "mail": false,
+      "level": 5,
+      "hipaa": [
+        "164.312.b"
+      ],
+      "pci_dss": [
+        "10.2.4",
+        "10.2.5"
+      ],
+      "tsc": [
+        "CC6.1",
+        "CC6.8",
+        "CC7.2",
+        "CC7.3"
+      ],
+      "description": "sshd: authentication failed.",
+      "groups": [
+        "syslog",
+        "sshd",
+        "authentication_failed"
+      ],
+      "nist_800_53": [
+        "AU.14",
+        "AC.7"
+      ],
+      "gdpr": [
+        "IV_35.7.d",
+        "IV_32.2"
+      ],
+      "firedtimes": 3,
+      "mitre": {
+        "technique": [
+          "Password Guessing",
+          "SSH"
+        ],
+        "id": [
+          "T1110.001",
+          "T1021.004"
+        ],
+        "tactic": [
+          "Credential Access",
+          "Lateral Movement"
+        ]
+      },
+      "id": "5760",
+      "gpg13": [
+        "7.1"
+      ]
+    },
+    "decoder": {
+      "parent": "sshd",
+      "name": "sshd"
+    },
+    "full_log": "2026-12-06T02:07:34.964392+00:00 victim sshd[1802]: Failed password for lab from 172.30.0.2 port 40696 ssh2",
+    "input": {
+      "type": "log"
+    },
+    "@timestamp": "2026-12-06T02:07:35.934Z",
+    "location": "/var/log/auth.log",
+    "id": "1796522855.3129530",
+    "timestamp": "2026-12-06T02:07:35.934+0000"
+  }
+]
