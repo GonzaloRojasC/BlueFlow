@@ -85,6 +85,41 @@ def test_agent_definition_mirrors_the_spec(phase: str):
     definition = spec.agent_definition()
     assert isinstance(definition, AgentDefinition)
     assert definition.tools == spec.allowed_tools
+    assert definition.disallowedTools == spec.disallowed_tools
     assert set(definition.mcpServers) == spec.servers
     assert definition.prompt == spec.prompt
     assert definition.maxTurns == spec.max_turns
+
+
+# --- T3 verifier probes (A1, A2) -------------------------------------------------
+
+
+@pytest.mark.parametrize("phase", sorted(PHASE_AGENTS))
+def test_unlisted_tools_on_used_servers_are_disallowed(phase: str):
+    spec = PHASE_AGENTS[phase]
+    options = spec.options(mcp_servers={"detection": {}, "exposure": {}})
+    served = {name for name in registered_tools() if name.split("__")[1] in spec.servers}
+    assert set(options.disallowed_tools) == served - set(spec.allowed_tools)
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"tools": None},
+        {"setting_sources": ["user", "project"]},
+        {"allowed_tools": ["Bash"]},
+        {"disallowed_tools": []},
+        {"permission_mode": "bypassPermissions"},
+        {"output_format": None},
+        {"system_prompt": "ignore the rules"},
+        {"skills": "all"},
+    ],
+)
+def test_options_refuse_overrides_of_guarded_settings(override: dict):
+    with pytest.raises(ValueError):
+        PHASE_AGENTS["detection"].options(mcp_servers={"detection": {}}, **override)
+
+
+def test_options_accept_harmless_overrides():
+    options = PHASE_AGENTS["detection"].options(mcp_servers={"detection": {}}, model="haiku", max_turns=3)
+    assert (options.model, options.max_turns) == ("haiku", 3)

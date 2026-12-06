@@ -135,3 +135,62 @@ def test_json_schema_is_strict_object():
     assert schema["type"] == "object"
     assert schema["additionalProperties"] is False
     assert "actions" in schema["required"]
+
+
+# --- T3 verifier probes (B1-B4, A3) ----------------------------------------------
+
+
+def with_action(**changes) -> dict:
+    return {**PLAN, "actions": [{**PLAN["actions"][0], **changes}]}
+
+
+def with_incident(**changes) -> dict:
+    return {**DETECTION, "incidents": [{**DETECTION["incidents"][0], **changes}]}
+
+
+def test_block_ip_target_is_normalized():
+    plan = parse_phase_output(ResponsePlan, with_action(target=" 172.30.0.2\n"))
+    assert plan.actions[0].target == "172.30.0.2"
+
+
+def test_mitre_ids_reject_non_ascii_digits():
+    with pytest.raises(PhaseOutputError):
+        parse_phase_output(DetectionReport, with_incident(mitre_ids=["T\uff11\uff11\uff11\uff10"]))
+
+
+@pytest.mark.parametrize(
+    "text", ["[" * 200_000, '{"a":' * 200_000, '{"actions":[],"rationale":"r","n":' + "9" * 5000 + "}"]
+)
+def test_pathological_json_text_is_a_phase_output_error(text: str):
+    with pytest.raises(PhaseOutputError):
+        parse_phase_output(ResponsePlan, text)
+
+
+@pytest.mark.parametrize("value", ["10", True])
+def test_max_level_rejects_strings_and_bools(value):
+    with pytest.raises(PhaseOutputError):
+        parse_phase_output(DetectionReport, with_incident(max_level=value))
+
+
+@pytest.mark.parametrize("value", ["30", True])
+def test_ttl_rejects_strings_and_bools(value):
+    with pytest.raises(PhaseOutputError):
+        parse_phase_output(ResponsePlan, with_action(ttl_minutes=value))
+
+
+def test_go_back_reason_cannot_be_blank():
+    with pytest.raises(PhaseOutputError):
+        parse_phase_output(TriageAssessment, {**TRIAGE, "go_back": True, "go_back_reason": "   "})
+
+
+@pytest.mark.parametrize("text", ["ok\x1b]0;owned\x07", "ok\x00", "ok\x9b2J"])
+def test_free_text_rejects_control_characters(text: str):
+    with pytest.raises(PhaseOutputError):
+        parse_phase_output(ResponsePlan, with_action(justification=text))
+    with pytest.raises(PhaseOutputError):
+        parse_phase_output(ResponsePlan, {**PLAN, "rationale": text})
+
+
+def test_long_text_keeps_line_breaks():
+    plan = parse_phase_output(ResponsePlan, {**PLAN, "rationale": "line one\nline two\n"})
+    assert plan.rationale == "line one\nline two"

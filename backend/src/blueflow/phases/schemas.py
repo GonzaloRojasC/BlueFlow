@@ -11,9 +11,19 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from typing import Annotated, Any, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from blueflow.alerts import plain_ip
 from blueflow.enrichment import InvalidCveError, validate_cve_id
@@ -21,8 +31,28 @@ from blueflow.enrichment import InvalidCveError, validate_cve_id
 MAX_ACTIONS = 10
 MAX_TTL_MINUTES = 24 * 60
 
-ShortText = Annotated[str, Field(min_length=1, max_length=200)]
-LongText = Annotated[str, Field(min_length=1, max_length=2000)]
+
+
+def _no_controls(allowed: str):
+    """Reject control and format characters (terminal escapes, NUL, bidi overrides)."""
+
+    def check(value: str) -> str:
+        bad = [c for c in value if c not in allowed and unicodedata.category(c) in ("Cc", "Cf")]
+        if bad:
+            raise ValueError(f"control characters are not allowed: {bad[0]!r}")
+        return value
+
+    return AfterValidator(check)
+
+
+# Free text may come from attacker-controlled logs and reaches the UI, the audit log
+# and later prompts: trimmed, length-bounded, and free of control characters.
+ShortText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), _no_controls("")
+]
+LongText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000), _no_controls("\n\t")
+]
 _HOST_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", re.ASCII)
 
 
@@ -31,7 +61,8 @@ class PhaseOutputError(ValueError):
 
 
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # strict: no "10" -> 10 or True -> 1 coercion, matching the JSON schema the SDK enforces.
+    model_config = ConfigDict(extra="forbid", strict=True)
 
 
 def _check_ip(value: str) -> str:
@@ -55,7 +86,7 @@ class IncidentCandidate(_Strict):
     alert_ids: list[ShortText] = Field(min_length=1, max_length=50)
     src_ips: list[str] = Field(default_factory=list, max_length=20)
     target_agent: str
-    mitre_ids: list[Annotated[str, Field(pattern=r"^T\d{4}(\.\d{3})?$")]] = Field(
+    mitre_ids: list[Annotated[str, Field(pattern=r"^T[0-9]{4}(\.[0-9]{3})?$")]] = Field(
         default_factory=list, max_length=20
     )
     max_level: int = Field(ge=0, le=15)
@@ -126,7 +157,7 @@ class ProposedAction(_Strict):
     @model_validator(mode="after")
     def _typed_target(self) -> ProposedAction:
         if self.action in _IP_ACTIONS:
-            _check_ip(self.target)
+            self.target = _check_ip(self.target)
         else:
             _check_host(self.target)
         return self
@@ -147,7 +178,8 @@ def parse_phase_output(model: type[PhaseOutput], output: Any) -> PhaseOutput:
     if isinstance(output, str):
         try:
             output = json.loads(output)
-        except json.JSONDecodeError as exc:
+        # ValueError covers JSONDecodeError and the int-size limit; deep nesting recurses.
+        except (ValueError, RecursionError) as exc:
             raise PhaseOutputError(f"{model.__name__}: output is not JSON: {exc}") from exc
     if not isinstance(output, dict):
         raise PhaseOutputError(f"{model.__name__}: output must be a JSON object")
