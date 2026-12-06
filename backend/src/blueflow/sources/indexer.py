@@ -52,6 +52,10 @@ def _is_loopback(url: str) -> bool:
         return False
 
 
+class SourceUnavailableError(RuntimeError):
+    """The indexer could not be reached or answered with something unusable."""
+
+
 class IndexerClient:
     """Issues search requests only: BlueFlow never writes to the indexer."""
 
@@ -60,13 +64,16 @@ class IndexerClient:
         self._transport = transport
 
     async def search(self, index: str, body: dict[str, Any]) -> list[dict[str, Any]]:
-        async with httpx.AsyncClient(
-            base_url=self._settings.url,
-            auth=(self._settings.username, self._settings.password),
-            verify=self._settings.verify,
-            transport=self._transport,
-            timeout=20.0,
-        ) as client:
-            response = await client.post(f"/{index}/_search", json=body)
-            response.raise_for_status()
-            return [hit["_source"] for hit in response.json()["hits"]["hits"]]
+        try:
+            async with httpx.AsyncClient(
+                base_url=self._settings.url,
+                auth=(self._settings.username, self._settings.password),
+                verify=self._settings.verify,
+                transport=self._transport,
+                timeout=20.0,
+            ) as client:
+                response = await client.post(f"/{index}/_search", json=body)
+                response.raise_for_status()
+                return [hit["_source"] for hit in response.json()["hits"]["hits"]]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            raise SourceUnavailableError(f"indexer {index}: {type(exc).__name__}: {exc}") from exc

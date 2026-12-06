@@ -12,7 +12,7 @@ from claude_agent_sdk import McpSdkServerConfig, SdkMcpTool, create_sdk_mcp_serv
 
 from blueflow.enrichment import CveEnricher, EnrichmentUnavailableError, InvalidCveError
 from blueflow.sources import SEVERITIES, UnknownSeverityError, VulnerabilitySource
-from blueflow.tools.results import READ_ONLY, bounded, error, ok
+from blueflow.tools.results import READ_ONLY, bounded, error, ok, source_guard
 
 SERVER_NAME = "exposure"
 MAX_LIST_LIMIT = 50
@@ -39,6 +39,7 @@ def exposure_tools(source: VulnerabilitySource, enricher: CveEnricher) -> list[S
         },
         annotations=READ_ONLY,
     )
+    @source_guard
     async def list_vulnerabilities(args: dict[str, Any]) -> dict[str, Any]:
         try:
             vulnerabilities = await source.search(
@@ -91,6 +92,7 @@ def exposure_tools(source: VulnerabilitySource, enricher: CveEnricher) -> list[S
         },
         annotations=READ_ONLY,
     )
+    @source_guard
     async def asset_exposure(args: dict[str, Any]) -> dict[str, Any]:
         agent = str(args.get("agent") or "").strip()
         if not agent:

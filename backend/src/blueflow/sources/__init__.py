@@ -5,7 +5,7 @@ from blueflow.sources.alert_sources import (
     FixtureAlertSource,
     IndexerAlertSource,
 )
-from blueflow.sources.indexer import IndexerSettings
+from blueflow.sources.indexer import IndexerSettings, SourceUnavailableError
 from blueflow.sources.vulnerabilities import (
     SEVERITIES,
     IndexerVulnerabilitySource,
@@ -21,6 +21,7 @@ __all__ = [
     "IndexerAlertSource",
     "IndexerSettings",
     "IndexerVulnerabilitySource",
+    "SourceUnavailableError",
     "UnknownSeverityError",
     "Vulnerability",
     "VulnerabilitySource",

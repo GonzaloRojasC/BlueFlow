@@ -15,7 +15,7 @@ from typing import Any
 from claude_agent_sdk import McpSdkServerConfig, SdkMcpTool, create_sdk_mcp_server, tool
 
 from blueflow.sources import AlertSource
-from blueflow.tools.results import READ_ONLY, UNTRUSTED_NOTICE, bounded, error, ok
+from blueflow.tools.results import READ_ONLY, UNTRUSTED_NOTICE, bounded, error, ok, source_guard
 
 SERVER_NAME = "detection"
 MAX_LIST_LIMIT = 50
@@ -51,6 +51,7 @@ def detection_tools(source: AlertSource, clock: Clock = _utc_now) -> list[SdkMcp
         },
         annotations=READ_ONLY,
     )
+    @source_guard
     async def list_alerts(args: dict[str, Any]) -> dict[str, Any]:
         alerts = await source.search(
             since=window_start(args),
@@ -71,6 +72,7 @@ def detection_tools(source: AlertSource, clock: Clock = _utc_now) -> list[SdkMcp
         },
         annotations=READ_ONLY,
     )
+    @source_guard
     async def get_alert(args: dict[str, Any]) -> dict[str, Any]:
         alert = await source.get(str(args.get("alert_id", "")))
         if alert is None:
@@ -92,6 +94,7 @@ def detection_tools(source: AlertSource, clock: Clock = _utc_now) -> list[SdkMcp
         },
         annotations=READ_ONLY,
     )
+    @source_guard
     async def summarize_alerts(args: dict[str, Any]) -> dict[str, Any]:
         alerts = await source.search(since=window_start(args), limit=SUMMARY_SAMPLE)
         by_rule: dict[str, dict[str, Any]] = {}
