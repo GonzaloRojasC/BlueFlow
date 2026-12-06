@@ -121,6 +121,8 @@ class PhaseAgent:
             "tools": [],
             "allowed_tools": self.allowed_tools,
             "disallowed_tools": self.disallowed_tools,
+            # Third layer: anything not pre-approved is denied, never prompted.
+            "permission_mode": "dontAsk",
             "mcp_servers": {name: mcp_servers[name] for name in sorted(self.servers)},
             "output_format": {"type": "json_schema", "schema": json_schema(self.output_model)},
             "max_turns": self.max_turns,
