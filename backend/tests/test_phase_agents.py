@@ -61,7 +61,7 @@ def test_options_disable_builtin_tools_and_enforce_schema(phase: str):
     options = spec.options(mcp_servers={"detection": {}, "exposure": {}})
     assert isinstance(options, ClaudeAgentOptions)
     assert options.tools == []  # no Bash, Read, Write, WebFetch...
-    assert options.allowed_tools == spec.allowed_tools
+    assert options.allowed_tools == [*spec.allowed_tools, "StructuredOutput"]
     assert set(options.mcp_servers) == spec.servers
     assert options.output_format == {"type": "json_schema", "schema": json_schema(spec.output_model)}
     assert 1 <= options.max_turns <= 20
@@ -173,3 +173,17 @@ def test_extra_hooks_are_added_after_the_guard_not_instead():
 def test_guard_failure_blocks_the_tool():
     options = PHASE_AGENTS["response"].options(mcp_servers={"detection": {}, "exposure": {}})
     assert options.hooks["PreToolUse"][0].on_failure == "block"
+
+
+# --- T5.5 live finding: structured output is delivered through a CLI tool ----------
+
+
+@pytest.mark.parametrize("phase", sorted(PHASE_AGENTS))
+def test_structured_output_tool_is_allowed_and_nothing_else_extra(phase: str):
+    from blueflow.phases.agents import STRUCTURED_OUTPUT_TOOL
+
+    spec = PHASE_AGENTS[phase]
+    options = spec.options(mcp_servers={"detection": {}, "exposure": {}})
+    assert options.allowed_tools == [*spec.allowed_tools, STRUCTURED_OUTPUT_TOOL]
+    assert "hookSpecificOutput" not in guard_decision(phase, STRUCTURED_OUTPUT_TOOL)
+    assert STRUCTURED_OUTPUT_TOOL not in options.disallowed_tools

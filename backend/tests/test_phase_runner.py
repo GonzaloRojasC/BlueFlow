@@ -82,7 +82,7 @@ def test_the_query_gets_the_task_and_the_agent_options():
     run(query, task="Look at the last hour.")
     prompt, options = query.calls[0]
     assert prompt == "Look at the last hour."
-    assert options.allowed_tools == PHASE_AGENTS["detection"].allowed_tools
+    assert options.allowed_tools[:-1] == PHASE_AGENTS["detection"].allowed_tools
     assert options.tools == []
     assert options.permission_mode == "dontAsk"
     assert set(options.mcp_servers) == {"detection"}

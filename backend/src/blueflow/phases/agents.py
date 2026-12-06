@@ -47,6 +47,10 @@ SERVED_TOOLS: dict[str, tuple[str, ...]] = {
     "exposure": ("list_vulnerabilities", "asset_exposure", "enrich_cve"),
 }
 
+# The CLI delivers ``output_format`` results through this internal tool: it only
+# submits the final answer, so every phase agent may call it (found in the T5.5 live run).
+STRUCTURED_OUTPUT_TOOL = "StructuredOutput"
+
 # Settings a caller may change; everything else in ``options()`` is a guard.
 OVERRIDABLE = frozenset(
     {"model", "max_turns", "can_use_tool", "hooks", "cwd", "stderr", "include_partial_messages"}
@@ -90,7 +94,7 @@ class PhaseAgent:
 
     def tool_guard(self) -> HookMatcher:
         """PreToolUse hook (every tool) that denies anything outside the allowlist."""
-        allowed = frozenset(self.allowed_tools)
+        allowed = frozenset([*self.allowed_tools, STRUCTURED_OUTPUT_TOOL])
         phase = self.phase
 
         async def guard(hook_input: Any, tool_use_id: str | None, context: Any) -> dict[str, Any]:
@@ -119,7 +123,7 @@ class PhaseAgent:
         settings: dict[str, Any] = {
             "system_prompt": self.prompt,
             "tools": [],
-            "allowed_tools": self.allowed_tools,
+            "allowed_tools": [*self.allowed_tools, STRUCTURED_OUTPUT_TOOL],
             "disallowed_tools": self.disallowed_tools,
             # Third layer: anything not pre-approved is denied, never prompted.
             "permission_mode": "dontAsk",
