@@ -54,7 +54,17 @@ ShortText = Annotated[
 LongText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000), _no_controls("\n\t")
 ]
-_HOST_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", re.ASCII)
+_HOST_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+_HOST_NAME = re.compile(_HOST_PATTERN, re.ASCII)
+# The pattern also goes into the JSON schema, so the SDK makes the agent fix a bad
+# value before answering (T5.5: triage wrote "victim (172.30.0.10)").
+HostName = Annotated[
+    str,
+    Field(
+        pattern=_HOST_PATTERN,
+        description="The Wazuh agent name only, exactly as in the alerts (for example: victim). No IP, no notes.",
+    ),
+]
 
 
 class PhaseOutputError(ValueError):
@@ -88,7 +98,7 @@ class IncidentCandidate(_Strict):
     title: ShortText
     alert_ids: list[ShortText] = Field(min_length=1, max_length=50)
     src_ips: list[str] = Field(default_factory=list, max_length=20)
-    target_agent: str
+    target_agent: HostName
     mitre_ids: list[Annotated[str, Field(pattern=r"^T[0-9]{4}(\.[0-9]{3})?$")]] = Field(
         default_factory=list, max_length=20
     )
@@ -125,7 +135,7 @@ class TriageAssessment(_Strict):
     incident_title: ShortText
     verdict: Literal["true_positive", "false_positive", "benign", "needs_investigation"]
     severity: Literal["low", "medium", "high", "critical"]
-    asset: str
+    asset: HostName
     exposure: Exposure
     explanation: LongText
     confidence: float = Field(ge=0.0, le=1.0)

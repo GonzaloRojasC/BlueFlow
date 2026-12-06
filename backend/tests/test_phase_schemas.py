@@ -202,3 +202,24 @@ def test_ipv4_mapped_targets_are_stored_as_ipv4():
     assert plan.actions[0].target == "172.30.0.2"
     report = parse_phase_output(DetectionReport, with_incident(src_ips=["::ffff:172.30.0.2"]))
     assert report.incidents[0].src_ips == ["172.30.0.2"]
+
+
+# --- T5.5 live finding: the SDK-side schema must carry the host-name rule -----------
+
+
+def _properties(model) -> dict:
+    schema = json_schema(model)
+    props = dict(schema.get("properties", {}))
+    for definition in schema.get("$defs", {}).values():
+        props.update(definition.get("properties", {}))
+    return props
+
+
+def test_host_fields_carry_their_pattern_in_the_json_schema():
+    import re
+
+    for model, field in ((TriageAssessment, "asset"), (DetectionReport, "target_agent")):
+        prop = _properties(model)[field]
+        assert "pattern" in prop and "description" in prop
+        assert re.fullmatch(prop["pattern"], "victim")
+        assert not re.fullmatch(prop["pattern"], "victim (172.30.0.10)")
