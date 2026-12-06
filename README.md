@@ -4,6 +4,12 @@ Defensive multi-agent incident response built on the [Claude Agent SDK](https://
 
 BlueFlow links vulnerability exposure and event detection to a guarded response chain. A hybrid orchestrator fixes the incident-response phases and their gates in code, while the language model chooses which tools to use inside each phase. The LLM proposes; a deterministic policy and a human decide.
 
+## Architecture
+
+![BlueFlow architecture: operator console, BlueFlow service with its eight-step response cycle and Claude agents, threat-intelligence feeds, guard rails and the Docker lab with Wazuh, Suricata and the victim host](docs/architecture.svg)
+
+The operator console talks to the service over a loopback WebSocket. The service runs the response cycle, asks Claude agents to detect, triage and propose, and lets the policy and a human decide. It reads alerts and vulnerabilities from the Wazuh indexer (read-only), enriches CVEs with the CISA KEV and FIRST EPSS feeds, and applies containments to the lab victim through `iptables` with an expiry. Logos belong to their owners and only identify the technologies.
+
 ## Phases
 
 | # | Phase | Kind |
