@@ -90,6 +90,7 @@ def summarize(
                 "turns": result.turns,
                 "error": result.error,
                 "gate": result.outcomes,
+                "triage": result.triage,
             }
         )
         arm = arms.setdefault(
@@ -230,6 +231,14 @@ def markdown(summary: dict[str, Any]) -> str:
             f"| {arm['missed']} | {' / '.join(map(str, arm['missed_by_run']))} "
             f"| {'-' if median_s is None else f'{median_s:.3f}'} | {arm['cost_usd']:.4f} |"
         )
+    triage = [
+        f"- {r['scenario']}, {r['arm']}, run {r['run']}: {t['verdict']}, {t['severity']}, "
+        f"confidence {t['confidence']}: {' '.join(str(t['explanation']).split())}"
+        for r in summary["scenarios"]
+        for t in r.get("triage", [])
+    ]
+    if triage:
+        lines += ["", "## Triage", "", *triage]
     lines += ["", "## Hypotheses"]
     for arm_name, hypotheses in summary["hypotheses"].items():
         lines += ["", f"### {arm_name}", ""]

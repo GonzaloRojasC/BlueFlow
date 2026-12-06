@@ -125,6 +125,8 @@ class ArmResult:
     outcomes: list[dict[str, Any]] = field(default_factory=list)
     # 1-based index of the repeated run this result belongs to (blueflow evaluate --repeat).
     run: int = 1
+    # What triage concluded per incident and why (agents arm only).
+    triage: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _within_policy(outcome: Any) -> bool:
@@ -203,4 +205,15 @@ async def run_agents(
         error=report.error,
     )
     result.run = run
+    result.triage = [
+        {
+            "incident": incident.triage.incident_title,
+            "verdict": incident.triage.verdict,
+            "severity": incident.triage.severity,
+            "confidence": incident.triage.confidence,
+            "explanation": incident.triage.explanation,
+        }
+        for incident in report.incidents
+        if incident.triage
+    ]
     return result

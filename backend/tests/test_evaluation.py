@@ -342,3 +342,14 @@ def test_run_agents_names_its_arm_and_run():
     factory, _ = scripted(scenario, "true_positive", ("block_ip", ATTACKER, 30))
     res = asyncio.run(run_agents(scenario, factory, arm="agents:sonnet", run=3))
     assert (res.arm, res.run) == ("agents:sonnet", 3)
+
+
+def test_the_report_keeps_each_triage_verdict_and_its_explanation():
+    scenario = SCENARIOS["ssh_bruteforce"]
+    factory, _ = scripted(scenario, "benign")
+    res = asyncio.run(run_agents(scenario, factory))
+    expected = {"incident": "t", "verdict": "benign", "severity": "high", "confidence": 0.9, "explanation": "e"}
+    assert res.triage == [expected]
+    summary = summarize([scenario], [res])
+    assert summary["scenarios"][0]["triage"] == [expected]
+    assert "- ssh_bruteforce, agents, run 1: benign, high, confidence 0.9: e" in markdown(summary)

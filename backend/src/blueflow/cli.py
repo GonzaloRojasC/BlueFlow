@@ -319,7 +319,9 @@ def evaluate_command(args: argparse.Namespace) -> int:
     text = markdown(summary)
     stem.with_suffix(".json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     stem.with_suffix(".md").write_text(text, encoding="utf-8")
-    print(text)
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    # Model text may hold characters a legacy console cannot show; the files keep them intact.
+    print(text.encode(encoding, "replace").decode(encoding))
     print(f"report: {stem.with_suffix('.json')}", file=sys.stderr)
     return 0
 
