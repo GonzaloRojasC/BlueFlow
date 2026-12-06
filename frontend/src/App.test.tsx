@@ -145,6 +145,32 @@ describe('App', () => {
     expect(socket.onclose).toBeNull()
   })
 
+  it('a snapshot after a backend restart replaces the old state, so new approvals show', () => {
+    const socket = renderApp()
+    const before = Array.from({ length: 40 }, (_, i) => ({ ...event('agent_text', { agent: 'triage', text: 't' }), seq: i + 1 }))
+    socket.push({ type: 'snapshot', events: before })
+    // The service restarted: its sequence numbers start again at 1.
+    socket.push({
+      type: 'snapshot',
+      events: [
+        { ...event('service_started', { reconciled_orphan_rules: 0 }), seq: 1 },
+        {
+          ...event('approval_requested', {
+            request_id: 'c'.repeat(32),
+            incident: 'i',
+            action: { action: 'isolate_host', target: 'victim', ttl_minutes: 30, justification: 'j' },
+            reasons: [],
+          }),
+          seq: 2,
+        },
+      ],
+    })
+    const panel = screen.getByRole('region', { name: 'Pending approvals' })
+    expect(within(panel).getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+    const log = screen.getByRole('region', { name: 'Event log' })
+    expect(within(log).getAllByRole('listitem')).toHaveLength(2)
+  })
+
   it('shows server errors', () => {
     const socket = renderApp()
     socket.push({ type: 'error', error: 'a run is already in progress' })

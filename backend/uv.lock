@@ -61,7 +61,7 @@ requires-dist = [
     { name = "claude-agent-sdk", specifier = ">=0.2.190" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "websockets", specifier = ">=16.0" },
+    { name = "websockets", specifier = ">=16.0,<18" },
 ]
 
 [package.metadata.requires-dev]

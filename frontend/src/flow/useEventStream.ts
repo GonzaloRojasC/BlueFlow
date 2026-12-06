@@ -1,7 +1,7 @@
 /** Connects to `blueflow serve`, folds its events into FlowState, and sends run/approval messages. */
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { type ClientMessage, parseServerMessage } from './events'
-import { type FlowState, initialState, reduceAll } from './state'
+import { type FlowState, initialState, streamReducer } from './state'
 
 export interface SocketLike {
   readyState: number
@@ -30,7 +30,7 @@ export interface EventStream {
 }
 
 export function useEventStream(url: string, factory: SocketFactory = browserSocket): EventStream {
-  const [state, dispatch] = useReducer(reduceAll, initialState)
+  const [state, dispatch] = useReducer(streamReducer, initialState)
   const [status, setStatus] = useState<ConnectionStatus>('connecting')
   const [lastError, setLastError] = useState<string | null>(null)
   const socket = useRef<SocketLike | null>(null)
@@ -52,8 +52,8 @@ export function useEventStream(url: string, factory: SocketFactory = browserSock
       ws.onmessage = (event) => {
         const message = typeof event.data === 'string' ? parseServerMessage(event.data) : null
         if (!message) return
-        if (message.type === 'snapshot') dispatch(message.events)
-        else if (message.type === 'event') dispatch([message.event])
+        if (message.type === 'snapshot') dispatch({ type: 'snapshot', events: message.events })
+        else if (message.type === 'event') dispatch({ type: 'events', events: [message.event] })
         else if (message.type === 'error') setLastError(message.error)
         else setLastError(null)
       }

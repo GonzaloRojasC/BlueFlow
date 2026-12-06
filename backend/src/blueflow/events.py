@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 import threading
 from collections import deque
 from collections.abc import Callable, Iterator
@@ -126,9 +127,21 @@ class EventBus:
         return list(self._recent)
 
     def _bound(self, value: Any, depth: int) -> Any:
-        if value is None or isinstance(value, bool | int | float):
+        try:
+            return self._bound_value(value, depth)
+        except Exception:  # noqa: BLE001 - an odd value must never stop a run
+            return "<unrepresentable value>"
+
+    def _bound_value(self, value: Any, depth: int) -> Any:
+        if value is None or isinstance(value, bool | int):
             return value
+        if isinstance(value, float):
+            # NaN/Infinity are not valid JSON: the UI would drop the whole message.
+            return value if math.isfinite(value) else str(value)
         if isinstance(value, str):
+            # Lone surrogates are valid Python text but cannot be encoded as UTF-8
+            # (audit file, WebSocket frames): replace them.
+            value = value.encode("utf-8", "replace").decode("utf-8")
             return value if len(value) <= MAX_TEXT else value[:MAX_TEXT] + TRUNCATED
         if isinstance(value, datetime):
             return value.isoformat()
@@ -136,7 +149,9 @@ class EventBus:
             return TRUNCATED
         if isinstance(value, dict):
             items = list(value.items())
-            bounded = {str(k)[:200]: self._bound(v, depth + 1) for k, v in items[: self.MAX_ITEMS]}
+            bounded = {
+                str(self._bound(str(k), depth))[:200]: self._bound(v, depth + 1) for k, v in items[: self.MAX_ITEMS]
+            }
             if len(items) > self.MAX_ITEMS:
                 bounded[TRUNCATED] = len(items) - self.MAX_ITEMS
             return bounded

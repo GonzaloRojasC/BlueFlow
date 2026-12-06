@@ -234,3 +234,21 @@ def test_oversized_messages_close_the_connection():
             await server.wait_closed()
 
     assert asyncio.run(scenario()) == 1009
+
+
+def test_a_client_connecting_after_odd_text_still_gets_its_snapshot():
+    bus, _, svc, _ = service()
+    bus.emit("tool_result", content="a" + chr(0xD800) + "b")
+
+    async def scenario():
+        server = await start_server(svc, "127.0.0.1", 0, origins=[ORIGIN])
+        port = server.sockets[0].getsockname()[1]
+        try:
+            async with connect(f"ws://127.0.0.1:{port}", origin=ORIGIN) as ws:
+                return json.loads(await ws.recv())
+        finally:
+            server.close()
+            await server.wait_closed()
+
+    snapshot = asyncio.run(scenario())
+    assert [e["kind"] for e in snapshot["events"]] == ["tool_result"]

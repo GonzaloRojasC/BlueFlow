@@ -131,6 +131,8 @@ def test_serve_options_are_parsed():
         ["serve", "--port", "0"],
         ["serve", "--port", "70000"],
         ["serve", "--approval-timeout", "0"],
+        ["serve", "--approval-timeout", "nan"],
+        ["serve", "--approval-timeout", "inf"],
     ],
 )
 def test_bad_serve_arguments_are_refused(argv):

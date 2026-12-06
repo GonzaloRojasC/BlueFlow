@@ -254,3 +254,13 @@ export function reduce(state: FlowState, event: BlueFlowEvent): FlowState {
 export function reduceAll(state: FlowState, events: readonly BlueFlowEvent[]): FlowState {
   return events.reduce(reduce, state)
 }
+
+export type StreamAction = { type: 'snapshot' | 'events'; events: readonly BlueFlowEvent[] }
+
+/**
+ * A snapshot is the server's whole recent history (sent on every connect), so it
+ * replaces the state: after a service restart its sequence numbers start at 1 again.
+ */
+export function streamReducer(state: FlowState, action: StreamAction): FlowState {
+  return action.type === 'snapshot' ? reduceAll(initialState, action.events) : reduceAll(state, action.events)
+}

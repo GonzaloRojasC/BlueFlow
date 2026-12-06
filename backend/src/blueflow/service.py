@@ -26,6 +26,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from websockets.asyncio.server import Server, ServerConnection, broadcast, serve
+from websockets.exceptions import ConnectionClosed
 
 from blueflow.events import Event, EventBus
 from blueflow.response import ApprovalDecision, ApprovalRequest
@@ -192,6 +193,8 @@ async def start_server(
             await connection.send(snapshot)
             async for raw in connection:
                 await connection.send(json.dumps(await service.handle(raw)))
+        except ConnectionClosed:
+            pass  # client went away or broke a limit (e.g. message too big): nothing to do
         finally:
             clients.discard(connection)
 

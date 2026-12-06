@@ -121,3 +121,32 @@ def test_scope_fills_run_and_incident_context():
     assert (inner.run_id, inner.incident_id) == ("r1", "i1")
     assert (after.run_id, after.incident_id) == ("r1", None)
     assert (outside.run_id, outside.incident_id) == (None, None)
+
+
+# --- T6 verifier probes (B1, A2, A4) ---
+
+
+def test_text_that_is_not_valid_unicode_is_still_recorded(tmp_path):
+    path = tmp_path / "events.jsonl"
+    b = bus()
+    b.subscribe(AuditLog(path))
+    lone_surrogate = "a" + chr(0xD800) + "b"
+    event = b.emit("tool_result", content=lone_surrogate, **{chr(0xDC00): "key"})
+    assert b.subscriber_errors == 0
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 1
+    json.dumps(event.as_dict()).encode("utf-8")
+    event.data["content"].encode("utf-8")
+
+
+def test_non_finite_numbers_become_text():
+    event = bus().emit("x", a=float("nan"), b=float("inf"))
+    json.dumps(event.as_dict(), allow_nan=False)
+
+
+def test_a_value_that_cannot_be_shown_does_not_break_emit():
+    class Broken:
+        def __str__(self):
+            raise RuntimeError("no")
+
+    event = bus().emit("x", value=Broken())
+    assert isinstance(event.data["value"], str)

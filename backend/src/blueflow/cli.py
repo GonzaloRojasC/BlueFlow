@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -87,8 +88,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             parser.error(str(exc))
         if not 1 <= args.port <= 65535:
             parser.error("--port must be between 1 and 65535")
-        if args.approval_timeout <= 0:
-            parser.error("--approval-timeout must be positive")
+        if not math.isfinite(args.approval_timeout) or args.approval_timeout <= 0:
+            parser.error("--approval-timeout must be a positive number of seconds")
     return args
 
 
