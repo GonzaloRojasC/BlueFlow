@@ -150,6 +150,20 @@ def test_sanitize_removes_whole_ansi_sequences():
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        "a\x1b]0;title\x07b",  # OSC ended by BEL
+        "a\x1b]0;title\x1b\\b",  # OSC ended by ST
+        "a\x1bPpayload\x1b\\b",  # DCS string
+        "a\x9d0;title\x9cb",  # C1 OSC ended by C1 ST
+        "a\x1b]0;unterminated",  # unterminated string runs to the end
+    ],
+)
+def test_sanitize_removes_whole_control_strings(text: str):
+    assert sanitize_untrusted(text) in ("ab", "a")
+
+
+@pytest.mark.parametrize(
     "trick",
     ["‮", "‪", "⁦", "⁩", "​", "‏", " ", " ", "\x85", "\x9b"],
 )

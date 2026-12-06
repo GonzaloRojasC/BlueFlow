@@ -18,8 +18,12 @@ from pydantic import BaseModel, Field
 
 MAX_UNTRUSTED_CHARS = 500
 _TRUNCATION_MARK = "…[truncated]"
-# Whole ANSI/VT escape sequences first, so no "[31m" residue is left behind.
-_ESCAPE_SEQUENCES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-_]|\x9b[0-?]*[ -/]*[@-~]")
+# Whole ANSI/VT escape sequences first, so no "[31m" or "0;title" residue is left.
+# Control strings (OSC, DCS, SOS, PM, APC) run to BEL or ST, or to the end if unterminated.
+_ESCAPE_SEQUENCES = re.compile(
+    r"(?:\x1b[]PX^_]|[\x90\x98\x9d\x9e\x9f])[^\x07\x9c\x1b]*(?:\x07|\x9c|\x1b\\|$)"
+    r"|\x1b\[[0-?]*[ -/]*[@-~]|\x9b[0-?]*[ -/]*[@-~]|\x1b[@-_]"
+)
 # Line breaks and tabs would let text fake structure: flatten them to a space.
 _LINE_BREAKS = re.compile(r"[\t\n\r\v\f\x85  ]+")
 # Remaining C0/C1 controls, bidi overrides/isolates, zero-width and direction marks.
