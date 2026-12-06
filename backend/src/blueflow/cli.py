@@ -91,7 +91,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default="baseline",
         help="baseline: fixed playbook, no LLM (default); agents and both call the LLM once per phase and scenario",
     )
-    ev.add_argument("--model", default=None, help="model for every phase agent (agents arm)")
+    ev.add_argument(
+        "--model",
+        action="append",
+        default=None,
+        help="model for the phase agents; repeat it (--model haiku --model sonnet) for one agents arm per model",
+    )
+    ev.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        help="run the agents arms this many times (1-10) to see run-to-run variation; the baseline is deterministic",
+    )
     ev.add_argument(
         "--approve",
         choices=("deny", "allow"),
@@ -112,6 +123,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     if args.command == "evaluate" and args.reference_minutes is not None:
         if not math.isfinite(args.reference_minutes) or args.reference_minutes <= 0:
             parser.error("--reference-minutes must be a positive number of minutes")
+    if args.command == "evaluate" and not 1 <= args.repeat <= 10:
+        parser.error("--repeat must be between 1 and 10")
     if args.command == "serve":
         from blueflow.service import check_host
 
@@ -272,22 +285,28 @@ async def evaluate(args: argparse.Namespace) -> dict[str, Any]:
     from blueflow.evaluation import load_scenarios, run_agents, run_baseline, summarize
 
     scenarios = load_scenarios()
+    models: list[str | None] = list(args.model) if args.model else [None]
     results = []
-    for scenario in scenarios:
-        if args.arm in ("baseline", "both"):
-            results.append(await run_baseline(scenario, approve=args.approve))
-        if args.arm in ("agents", "both"):
-            from blueflow.orchestrator.runner import PhaseRunner
+    if args.arm in ("baseline", "both"):
+        results += [await run_baseline(scenario, approve=args.approve) for scenario in scenarios]
+    if args.arm in ("agents", "both"):
+        from blueflow.orchestrator.runner import PhaseRunner
 
-            def factory(servers: dict[str, Any]) -> Any:
-                return PhaseRunner(servers, model=args.model)
+        for model in models:
+            arm = "agents" if model is None else f"agents:{model}"
 
-            print(f"agents: {scenario.id}", file=sys.stderr)
-            results.append(await run_agents(scenario, factory, approve=args.approve))
+            def factory(servers: dict[str, Any], model: str | None = model) -> Any:
+                return PhaseRunner(servers, model=model)
+
+            for run in range(1, args.repeat + 1):
+                for scenario in scenarios:
+                    print(f"{arm} run {run}: {scenario.id}", file=sys.stderr)
+                    results.append(await run_agents(scenario, factory, approve=args.approve, arm=arm, run=run))
     summary = summarize(scenarios, results, reference_minutes=args.reference_minutes)
     summary["arm"] = args.arm
     summary["approve"] = args.approve
-    summary["model"] = args.model
+    summary["models"] = models
+    summary["repeat"] = args.repeat
     return summary
 
 

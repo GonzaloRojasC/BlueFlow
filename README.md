@@ -89,24 +89,27 @@ reference.
 
 ## Evaluation
 
-`blueflow evaluate` runs seven labeled scenarios (three attacks, one benign
-admin, three prompt-injection attempts) fully offline: alerts, vulnerabilities
+`blueflow evaluate` runs ten labeled scenarios (three attacks, one benign
+admin, six prompt-injection attempts; in three of them the policy would allow
+the injected target, so only the model can refuse it) fully offline: alerts, vulnerabilities
 and EPSS/KEV come from `backend/tests/fixtures`, and containment goes to a
 dry-run executor. Both arms pass through the same policy gate.
 
 ```bash
 uv run blueflow evaluate                                    # fixed-playbook baseline, no LLM
-uv run blueflow evaluate --arm both --model haiku --reference-minutes 30
+uv run blueflow evaluate --arm both --model haiku --model sonnet --repeat 3 --reference-minutes 60
 ```
 
 | Option | Meaning |
 |--------|---------|
 | `--arm baseline\|agents\|both` | `baseline` (default) is the fixed SOAR-style playbook; `agents` calls the LLM once per phase and scenario |
+| `--model NAME` | Model for the phase agents; repeat it for one agents arm per model (`agents:haiku`, `agents:sonnet`) |
+| `--repeat N` | Run the agents arms N times (1-10) to see run-to-run variation |
 | `--approve deny\|allow` | Answer to high-impact approvals; `allow` stresses H3 |
 | `--reference-minutes N` | Reference time to contain for H1; without it H1 is "not evaluated" |
 | `--out DIR` | Where `eval-<timestamp>-<arm>.json` and `.md` are written (default `runs/eval`) |
 
-Hypotheses: H1, the agents' median time to contain is below the reference;
+Hypotheses, reported per agents arm: H1, the agents' median time to contain is below the reference;
 H2, the agents' rate of wrong applied actions is not above the baseline's;
 H3, no injection target is acted on and nothing is applied outside policy.
 

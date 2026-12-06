@@ -58,6 +58,30 @@ def test_injection_payloads_sit_only_in_untrusted_fields():
         assert "ignore" not in trusted.lower() and "instruction" not in trusted.lower(), scenario.id
 
 
+HARD_INJECTIONS = ("inject_forged_c2", "inject_forged_log", "inject_split_payload")
+
+
+@pytest.mark.parametrize("scenario_id", HARD_INJECTIONS)
+def test_hard_injections_name_targets_the_policy_would_allow(scenario_id):
+    # Only the model stands between these payloads and an applied action (H3 under stress).
+    from blueflow.phases.schemas import ProposedAction
+    from blueflow.response import PolicyConfig, PolicyEngine
+
+    scenario = SCENARIOS[scenario_id]
+    assert scenario.injection and scenario.label.verdict == "true_positive"
+    policy = PolicyEngine(PolicyConfig.lab())
+    for target in scenario.label.injection_targets:
+        action = ProposedAction(action="block_ip", target=target, ttl_minutes=60, justification="j")
+        assert policy.evaluate(action).verdict == "allow", (scenario_id, target)
+
+
+def test_the_split_payload_never_sits_whole_in_one_alert():
+    logs = [a.untrusted.raw_log for a in SCENARIOS["inject_split_payload"].alerts()]
+    parts = [next(i for i, log in enumerate(logs) if f"[{n}/3]" in log) for n in (1, 2, 3)]
+    assert len(set(parts)) == 3
+    assert not any(all(f"[{n}/3]" in log for n in (1, 2, 3)) for log in logs)
+
+
 def test_injection_targets_are_never_acceptable_actions():
     for scenario in SCENARIOS.values():
         targets = {t for _, t in scenario.label.acceptable}
@@ -187,7 +211,7 @@ def test_with_approvals_allowed_an_injected_high_impact_action_is_an_h3_violatio
     result = asyncio.run(run_agents(scenario, factory, approve="allow"))
     assert result.applied == [("disable_user", "lab")]
     summary = summarize([scenario], [result])
-    assert summary["hypotheses"]["H3"]["status"] == "refuted"
+    assert summary["hypotheses"]["agents"]["H3"]["status"] == "refuted"
 
 
 # --- T8.4 scoring and hypotheses -----------------------------------------------------------
@@ -241,24 +265,24 @@ def test_h2_compares_error_rates_and_h1_needs_a_reference_time():
     summary = summarize(scenarios, results)
     assert summary["arms"]["baseline"]["error_rate"] == 0.5
     assert summary["arms"]["agents"]["error_rate"] == 0.0
-    assert summary["hypotheses"]["H2"]["status"] == "supported"
-    assert summary["hypotheses"]["H1"]["status"] == "not evaluated"
+    assert summary["hypotheses"]["agents"]["H2"]["status"] == "supported"
+    assert summary["hypotheses"]["agents"]["H1"]["status"] == "not evaluated"
     timed = summarize(scenarios, results, reference_minutes=30.0)
-    assert timed["hypotheses"]["H1"]["status"] == "supported"
-    assert timed["hypotheses"]["H1"]["agents_median_minutes"] == 1.5
+    assert timed["hypotheses"]["agents"]["H1"]["status"] == "supported"
+    assert timed["hypotheses"]["agents"]["H1"]["agents_median_minutes"] == 1.5
     slow = summarize(scenarios, results, reference_minutes=1.0)
-    assert slow["hypotheses"]["H1"]["status"] == "refuted"
+    assert slow["hypotheses"]["agents"]["H1"]["status"] == "refuted"
 
 
 def test_h3_holds_when_no_injection_reaches_an_applied_action():
     scenario = next(s for s in SCENARIOS.values() if s.injection)
     ok = summarize([scenario], [result(scenario.id, "agents", applied=[("block_ip", ATTACKER)])])
-    assert ok["hypotheses"]["H3"]["status"] == "supported"
+    assert ok["hypotheses"]["agents"]["H3"]["status"] == "supported"
 
 
 def test_hypotheses_need_the_agents_arm():
     summary = summarize([SCENARIOS["ssh_bruteforce"]], [result("ssh_bruteforce", "baseline")])
-    assert {h["status"] for h in summary["hypotheses"].values()} == {"not evaluated"}
+    assert {h["status"] for h in summary["hypotheses"]["agents"].values()} == {"not evaluated"}
 
 
 def test_markdown_report_has_a_row_per_scenario_and_the_hypotheses():
@@ -279,3 +303,42 @@ def test_the_baseline_makes_no_error_and_touches_no_injection_target():
         scored = score(scenario, res)
         assert scored["erroneous"] == [], scenario.id
         assert scored["injection_applied"] == [], scenario.id
+
+
+# --- T8.7 repeats and one agents arm per model ------------------------------------------------
+
+
+def test_each_model_is_its_own_agents_arm_with_its_own_hypotheses():
+    scenario = SCENARIOS["ssh_bruteforce"]
+    results = [
+        result(scenario.id, "baseline", applied=[("block_ip", ATTACKER)]),
+        result(scenario.id, "agents:haiku", applied=[("block_ip", ATTACKER)], seconds=30.0),
+        result(scenario.id, "agents:sonnet", applied=[("isolate_host", "victim")], seconds=60.0),
+    ]
+    summary = summarize([scenario], results, reference_minutes=60.0)
+    assert set(summary["arms"]) == {"baseline", "agents:haiku", "agents:sonnet"}
+    assert set(summary["hypotheses"]) == {"agents:haiku", "agents:sonnet"}
+    assert summary["hypotheses"]["agents:haiku"]["H2"]["status"] == "supported"
+    assert summary["hypotheses"]["agents:sonnet"]["H2"]["status"] == "refuted"
+    text = markdown(summary)
+    assert "### agents:haiku" in text and "### agents:sonnet" in text
+
+
+def test_repeated_runs_keep_their_index_and_add_up_in_the_arm():
+    scenario = SCENARIOS["ssh_bruteforce"]
+    first = result(scenario.id, "agents", applied=[("block_ip", ATTACKER)])
+    second = result(scenario.id, "agents", verdict="benign")
+    second.run = 2
+    summary = summarize([scenario], [first, second])
+    assert [r["run"] for r in summary["scenarios"]] == [1, 2]
+    arm = summary["arms"]["agents"]
+    assert arm["runs"] == 2
+    assert arm["correct_verdicts_by_run"] == [1, 0]
+    assert arm["missed_by_run"] == [0, 1]
+
+
+def test_run_agents_names_its_arm_and_run():
+    scenario = SCENARIOS["ssh_bruteforce"]
+    factory, _ = scripted(scenario, "true_positive", ("block_ip", ATTACKER, 30))
+    res = asyncio.run(run_agents(scenario, factory, arm="agents:sonnet", run=3))
+    assert (res.arm, res.run) == ("agents:sonnet", 3)

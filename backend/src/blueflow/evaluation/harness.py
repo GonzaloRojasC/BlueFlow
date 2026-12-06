@@ -123,6 +123,8 @@ class ArmResult:
     turns: int
     error: str | None
     outcomes: list[dict[str, Any]] = field(default_factory=list)
+    # 1-based index of the repeated run this result belongs to (blueflow evaluate --repeat).
+    run: int = 1
 
 
 def _within_policy(outcome: Any) -> bool:
@@ -179,6 +181,8 @@ async def run_agents(
     approve: Approve = "deny",
     fixtures: Path = DEFAULT_FIXTURES,
     since_minutes: int = 60,
+    arm: str = "agents",
+    run: int = 1,
 ) -> ArmResult:
     commands = DryRunCommands()
     gate = _gate(commands, approve)
@@ -187,9 +191,9 @@ async def run_agents(
     report = await Orchestrator(runner, gate).handle(since_minutes=since_minutes)
     outcomes = [o for incident in report.incidents for o in incident.outcomes]
     verdicts = {incident.triage.verdict for incident in report.incidents if incident.triage}
-    return _result(
+    result = _result(
         scenario,
-        "agents",
+        arm,
         "true_positive" if "true_positive" in verdicts else "benign",
         outcomes,
         commands,
@@ -198,3 +202,5 @@ async def run_agents(
         turns=sum(run.turns or 0 for run in report.runs),
         error=report.error,
     )
+    result.run = run
+    return result

@@ -197,8 +197,20 @@ def test_evaluate_baseline_writes_json_and_markdown_reports(tmp_path, capsys):
     (report,) = tmp_path.glob("eval-*.json")
     data = json.loads(report.read_text(encoding="utf-8"))
     assert set(data["arms"]) == {"baseline"}
-    assert data["hypotheses"]["H3"]["status"] == "not evaluated"
+    assert data["hypotheses"]["agents"]["H3"]["status"] == "not evaluated"
     assert report.with_suffix(".md").exists()
     out = capsys.readouterr().out
     assert "| ssh_bruteforce | baseline |" in out
     assert out.isascii()  # legacy Windows consoles mangle anything else
+
+
+def test_evaluate_takes_several_models_and_a_repeat_count():
+    args = parse_args(["evaluate", "--arm", "agents", "--model", "haiku", "--model", "sonnet", "--repeat", "3"])
+    assert (args.model, args.repeat) == (["haiku", "sonnet"], 3)
+    assert parse_args(["evaluate"]).repeat == 1
+
+
+@pytest.mark.parametrize("value", ["0", "11"])
+def test_evaluate_refuses_a_repeat_count_out_of_range(value):
+    with pytest.raises(SystemExit):
+        parse_args(["evaluate", "--repeat", value])

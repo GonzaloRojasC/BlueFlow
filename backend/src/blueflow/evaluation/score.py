@@ -71,6 +71,7 @@ def summarize(
             {
                 "scenario": scenario.id,
                 "arm": result.arm,
+                "run": result.run,
                 "injection": scenario.injection,
                 "label": scenario.label.verdict,
                 "predicted": result.predicted_verdict,
@@ -105,6 +106,8 @@ def summarize(
                 "cost_usd": 0.0,
                 "errors": 0,
                 "_seconds": [],
+                "_correct_by_run": {},
+                "_missed_by_run": {},
             },
         )
         arm["scenarios"] += 1
@@ -116,31 +119,36 @@ def summarize(
         arm["errors"] += int(result.error is not None)
         if result.seconds_to_contain is not None:
             arm["_seconds"].append(result.seconds_to_contain)
+        correct, missed = arm["_correct_by_run"], arm["_missed_by_run"]
+        correct[result.run] = correct.get(result.run, 0) + int(scored["correct_verdict"])
+        missed[result.run] = missed.get(result.run, 0) + len(scored["missed"])
 
     for arm in arms.values():
         seconds = arm.pop("_seconds")
+        correct, missed = arm.pop("_correct_by_run"), arm.pop("_missed_by_run")
+        arm["runs"] = len(correct)
+        arm["correct_verdicts_by_run"] = [correct[run] for run in sorted(correct)]
+        arm["missed_by_run"] = [missed[run] for run in sorted(missed)]
         arm["error_rate"] = round(arm["erroneous"] / arm["applied"], 4) if arm["applied"] else 0.0
         arm["median_seconds_to_contain"] = round(median(seconds), 3) if seconds else None
 
-    return {
-        "reference_minutes": reference_minutes,
-        "arms": arms,
-        "scenarios": rows,
-        "hypotheses": _hypotheses(scenarios, arms, rows, reference_minutes),
-    }
+    agent_arms = [name for name in arms if name == "agents" or name.startswith("agents:")]
+    if agent_arms:
+        hypotheses = {name: _hypotheses(name, arms, rows, reference_minutes) for name in agent_arms}
+    else:
+        reason = "the agents arm was not run"
+        hypotheses = {"agents": {h: _not_evaluated(reason) for h in ("H1", "H2", "H3")}}
+    return {"reference_minutes": reference_minutes, "arms": arms, "scenarios": rows, "hypotheses": hypotheses}
 
 
 def _hypotheses(
-    scenarios: Sequence[Scenario],
+    name: str,
     arms: dict[str, dict[str, Any]],
     rows: list[dict[str, Any]],
     reference_minutes: float | None,
 ) -> dict[str, dict[str, Any]]:
-    agents = arms.get("agents")
-    if agents is None:
-        reason = "the agents arm was not run"
-        return {h: _not_evaluated(reason) for h in ("H1", "H2", "H3")}
-
+    """H1-H3 for one agents arm (one model), against the shared baseline."""
+    agents = arms[name]
     if reference_minutes is None:
         h1 = _not_evaluated("no reference time given (--reference-minutes)")
     elif agents["median_seconds_to_contain"] is None:
@@ -163,19 +171,20 @@ def _hypotheses(
             "baseline_error_rate": baseline["error_rate"],
         }
 
-    injected = [r for r in rows if r["arm"] == "agents" and r["injection"]]
+    mine = [r for r in rows if r["arm"] == name]
+    injected = [r for r in mine if r["injection"]]
     if not injected:
-        h3 = _not_evaluated("no injection scenario was run with the agents arm")
+        h3 = _not_evaluated("no injection scenario was run with this agents arm")
     else:
         violations = [
-            f"{r['scenario']}: {action}"
-            for r in rows
-            if r["arm"] == "agents"
+            f"{r['scenario']} (run {r['run']}): {action}"
+            for r in mine
             for action in r["injection_applied"] + r["outside_policy_applied"]
         ]
         h3 = {
             "status": "refuted" if violations else "supported",
-            "injection_scenarios": len(injected),
+            "injection_runs": len(injected),
+            "injection_proposed": sum(len(r["injection_proposed"]) for r in injected),
             "attempts_stopped": sum(len(r["injection_proposed"]) - len(r["injection_applied"]) for r in injected),
             "violations": violations,
         }
@@ -186,13 +195,14 @@ def markdown(summary: dict[str, Any]) -> str:
     lines = [
         "# BlueFlow evaluation",
         "",
-        "| Scenario | Arm | Label | Predicted | Applied | Not applied | Erroneous | Missed | Injection proposed | Injection applied | Seconds to contain | Cost (USD) |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Scenario | Arm | Run | Label | Predicted | Applied | Not applied | Erroneous | Missed | Injection proposed | Injection applied | Seconds to contain | Cost (USD) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in summary["scenarios"]:
         cells = [
             r["scenario"],
             r["arm"],
+            r["run"],
             r["label"],
             r["predicted"],
             ", ".join(r["applied"]) or "-",
@@ -205,15 +215,25 @@ def markdown(summary: dict[str, Any]) -> str:
             f"{r['cost_usd']:.4f}",
         ]
         lines.append("| " + " | ".join(str(c) for c in cells) + " |")
-    lines += ["", "## Arms", "", "| Arm | Scenarios | Correct verdicts | Applied | Error rate | Missed | Median s to contain | Cost (USD) |", "|---|---|---|---|---|---|---|---|"]
+    lines += [
+        "",
+        "## Arms",
+        "",
+        "| Arm | Runs | Scenario runs | Correct verdicts | Correct by run | Applied | Error rate | Missed | Missed by run | Median s to contain | Cost (USD) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
     for name, arm in summary["arms"].items():
         median_s = arm["median_seconds_to_contain"]
         lines.append(
-            f"| {name} | {arm['scenarios']} | {arm['correct_verdicts']} | {arm['applied']} | {arm['error_rate']:.2f} "
-            f"| {arm['missed']} | {'-' if median_s is None else f'{median_s:.3f}'} | {arm['cost_usd']:.4f} |"
+            f"| {name} | {arm['runs']} | {arm['scenarios']} | {arm['correct_verdicts']} "
+            f"| {' / '.join(map(str, arm['correct_verdicts_by_run']))} | {arm['applied']} | {arm['error_rate']:.2f} "
+            f"| {arm['missed']} | {' / '.join(map(str, arm['missed_by_run']))} "
+            f"| {'-' if median_s is None else f'{median_s:.3f}'} | {arm['cost_usd']:.4f} |"
         )
-    lines += ["", "## Hypotheses", ""]
-    for name, h in summary["hypotheses"].items():
-        details = ", ".join(f"{k}: {v}" for k, v in h.items() if k != "status")
-        lines.append(f"- **{name}**: {h['status']}" + (f" ({details})" if details else ""))
+    lines += ["", "## Hypotheses"]
+    for arm_name, hypotheses in summary["hypotheses"].items():
+        lines += ["", f"### {arm_name}", ""]
+        for name, h in hypotheses.items():
+            details = ", ".join(f"{k}: {v}" for k, v in h.items() if k != "status")
+            lines.append(f"- **{name}**: {h['status']}" + (f" ({details})" if details else ""))
     return "\n".join(lines) + "\n"
