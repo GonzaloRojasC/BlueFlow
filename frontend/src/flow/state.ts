@@ -52,6 +52,34 @@ export interface RunState {
   model: string | null
 }
 
+/** Approval request a chat question was about (no request id: the model never sees it). */
+export interface ChatApproval {
+  action: string
+  target: string
+  ttl_minutes: number
+  incident: string
+}
+
+export interface ChatMessage {
+  /** chat_id plus role, unique per message. */
+  id: string
+  role: 'user' | 'assistant'
+  /** Model-written (assistant) or user/attacker-influenced text: only ever shown as safe markdown/plain text. */
+  text: string
+  model: string | null
+  approval: ChatApproval | null
+  error: string | null
+  costUsd: number
+}
+
+export interface ChatState {
+  messages: ChatMessage[]
+  /** chat_id of the question still waiting for its answer. */
+  pendingId: string | null
+}
+
+export const MAX_CHAT_MESSAGES = 50
+
 export interface FlowState {
   lastSeq: number
   activePhase: PhaseId | null
@@ -65,6 +93,7 @@ export interface FlowState {
   /** Node/edge id → number of events that touched it; animations replay on change. */
   pulses: Record<string, number>
   log: BlueFlowEvent[]
+  chat: ChatState
 }
 
 const idleAgent = (): AgentState => ({ status: 'idle', runs: 0, turns: 0, costUsd: 0, lastError: null })
@@ -80,6 +109,7 @@ export const initialState: FlowState = {
   run: null,
   pulses: {},
   log: [],
+  chat: { messages: [], pendingId: null },
 }
 
 /** Internal SDK tool that only submits the structured answer; not a security tool. */
@@ -254,8 +284,54 @@ function apply(state: FlowState, event: BlueFlowEvent): FlowState {
   }
 }
 
+function asChatApproval(value: unknown): ChatApproval | null {
+  if (typeof value !== 'object' || value === null) return null
+  const v = value as Record<string, unknown>
+  const action = str(v.action)
+  const target = str(v.target)
+  if (!action || !target) return null
+  return { action, target, ttl_minutes: num(v.ttl_minutes), incident: str(v.incident) ?? '' }
+}
+
+const CHAT_KINDS = new Set(['chat_question', 'chat_answer'])
+
+/** The conversation lives in its own slice: chat events never reach the event log. */
+function applyChat(state: FlowState, event: BlueFlowEvent): FlowState {
+  const d = event.data
+  const chatId = str(d.chat_id)
+  if (!chatId) return state
+  const keep = (messages: ChatMessage[]) => messages.slice(-MAX_CHAT_MESSAGES)
+  if (event.kind === 'chat_question') {
+    const text = str(d.message)
+    if (text === null) return state
+    const message: ChatMessage = {
+      id: `${chatId}:user`,
+      role: 'user',
+      text,
+      model: str(d.model),
+      approval: asChatApproval(d.approval),
+      error: null,
+      costUsd: 0,
+    }
+    return { ...state, chat: { messages: keep([...state.chat.messages, message]), pendingId: chatId } }
+  }
+  const text = str(d.text)
+  if (text === null || state.chat.pendingId !== chatId) return state
+  const message: ChatMessage = {
+    id: `${chatId}:assistant`,
+    role: 'assistant',
+    text,
+    model: str(d.model),
+    approval: null,
+    error: str(d.error),
+    costUsd: num(d.cost_usd),
+  }
+  return { ...state, chat: { messages: keep([...state.chat.messages, message]), pendingId: null } }
+}
+
 export function reduce(state: FlowState, event: BlueFlowEvent): FlowState {
   if (event.seq <= state.lastSeq) return state
+  if (CHAT_KINDS.has(event.kind)) return { ...applyChat(state, event), lastSeq: event.seq }
   const next = apply(state, event)
   const log = [...next.log, event]
   return { ...next, lastSeq: event.seq, log: log.length > MAX_LOG ? log.slice(log.length - MAX_LOG) : log }

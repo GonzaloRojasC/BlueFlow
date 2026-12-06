@@ -1,5 +1,6 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { type Entry, springIn, springOut } from '../motion'
+import type { ReactNode } from 'react'
+import type { Entry } from '../motion'
+import { usePresence } from './usePresence'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -21,30 +22,9 @@ const ENTRY: Record<SheetProps['variant'], Entry> = { side: 'side', center: 'cen
  * animation plays, closes with Escape or a click outside, keeps Tab inside and gives focus back.
  */
 export function Sheet({ open, onClose, label, variant, className, children }: SheetProps) {
-  const [mounted, setMounted] = useState(open)
-  const panel = useRef<HTMLDivElement>(null)
-  const backdrop = useRef<HTMLDivElement>(null)
-  const opener = useRef<Element | null>(null)
+  const { present, panel, backdrop } = usePresence(open, ENTRY[variant])
 
-  // Opening mounts at once; the exit animation (below) is what unmounts again.
-  if (open && !mounted) setMounted(true)
-
-  useLayoutEffect(() => {
-    const el = panel.current
-    if (!el) return
-    if (open) {
-      opener.current = document.activeElement
-      springIn(el, ENTRY[variant], backdrop.current)
-      el.focus({ preventScroll: true })
-      return
-    }
-    springOut(el, ENTRY[variant], backdrop.current, () => {
-      setMounted(false)
-      if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true })
-    })
-  }, [open, variant])
-
-  if (!open && !mounted) return null
+  if (!present) return null
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {

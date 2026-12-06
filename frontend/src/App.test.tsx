@@ -334,5 +334,170 @@ describe('App', () => {
       expect(sentOf(socket, 'reports')).toHaveLength(2)
     })
   })
+
+  describe('chat', () => {
+    const RID = 'a'.repeat(32)
+    const question = (id: string, message: string, extra: Record<string, unknown> = {}) =>
+      event('chat_question', { chat_id: id, message, model: 'haiku', ...extra })
+    const answer = (id: string, text: string, extra: Record<string, unknown> = {}) =>
+      event('chat_answer', { chat_id: id, text, error: null, cost_usd: 0.002, model: 'haiku', ...extra })
+    const openChat = () => fireEvent.click(screen.getByRole('button', { name: 'Ask BlueFlow' }))
+    const panel = () => screen.getByRole('complementary', { name: 'Assistant chat' })
+    const approvalEvent = () =>
+      event('approval_requested', {
+        request_id: RID,
+        incident: 'SSH brute force against victim',
+        action: { action: 'isolate_host', target: 'victim', ttl_minutes: 30, justification: 'stop the attack' },
+        reasons: ['isolate_host needs human approval'],
+      })
+
+    it('is available from the start behind one button, and closed until asked for', () => {
+      renderApp()
+      expect(screen.queryByRole('complementary', { name: 'Assistant chat' })).toBeNull()
+      openChat()
+      expect(panel()).toBeInTheDocument()
+      fireEvent.keyDown(panel(), { key: 'Escape' })
+      expect(screen.queryByRole('complementary', { name: 'Assistant chat' })).toBeNull()
+    })
+
+    it('has its own model selector with the same three models, haiku first, and warns about opus', () => {
+      renderApp()
+      openChat()
+      const select = within(panel()).getByLabelText('Model for the chat') as HTMLSelectElement
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(['haiku', 'sonnet', 'opus'])
+      expect(select.value).toBe('haiku')
+      expect(within(panel()).queryByRole('note')).toBeNull()
+      fireEvent.change(select, { target: { value: 'opus' } })
+      expect(within(panel()).getByRole('note')).toHaveTextContent(/most expensive/i)
+      // The agents' selector is a different control.
+      expect((screen.getByLabelText('Model for the agents') as HTMLSelectElement).value).toBe('haiku')
+    })
+
+    it('sends the question with the chosen chat model and clears the box', () => {
+      const socket = renderApp()
+      openChat()
+      fireEvent.change(within(panel()).getByLabelText('Model for the chat'), { target: { value: 'sonnet' } })
+      const box = within(panel()).getByLabelText('Your question') as HTMLTextAreaElement
+      fireEvent.change(box, { target: { value: 'Which action ran?' } })
+      fireEvent.click(within(panel()).getByRole('button', { name: 'Send' }))
+      expect(sentOf(socket, 'chat')).toEqual([{ type: 'chat', message: 'Which action ran?', model: 'sonnet' }])
+      expect(box.value).toBe('')
+    })
+
+    it('sends on Enter, not on Shift+Enter, and never an empty question', () => {
+      const socket = renderApp()
+      openChat()
+      const box = within(panel()).getByLabelText('Your question')
+      expect(within(panel()).getByRole('button', { name: 'Send' })).toBeDisabled()
+      fireEvent.change(box, { target: { value: '   ' } })
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(sentOf(socket, 'chat')).toEqual([])
+      fireEvent.change(box, { target: { value: 'line one' } })
+      fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
+      expect(sentOf(socket, 'chat')).toEqual([])
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(sentOf(socket, 'chat')).toHaveLength(1)
+    })
+
+    it('limits the question to the size the server accepts', () => {
+      renderApp()
+      openChat()
+      expect(within(panel()).getByLabelText('Your question')).toHaveAttribute('maxlength', '1000')
+    })
+
+    it('shows the conversation from events, waits visibly, and shows the answer formatted', () => {
+      const socket = renderApp()
+      openChat()
+      socket.push({ type: 'event', event: question('c1', 'What is the state?') })
+      expect(within(panel()).getByText('What is the state?')).toBeInTheDocument()
+      expect(within(panel()).getByText('Thinking…')).toBeInTheDocument()
+      expect(within(panel()).getByRole('button', { name: 'Send' })).toBeDisabled()
+      socket.push({ type: 'event', event: answer('c1', '**One incident** is open.\n\n- block `172.30.0.2`\n- 60 min') })
+      expect(within(panel()).queryByText('Thinking…')).toBeNull()
+      expect(panel().querySelector('strong')).toHaveTextContent('One incident')
+      expect(panel().querySelectorAll('.chat-md li')).toHaveLength(2)
+      expect(panel().querySelector('.chat-md li code')).toHaveTextContent('172.30.0.2')
+    })
+
+    it('rebuilds the conversation from a snapshot after a reload', () => {
+      const socket = renderApp()
+      socket.push({ type: 'snapshot', events: [question('c1', 'Earlier question'), answer('c1', 'Earlier answer')] })
+      openChat()
+      expect(within(panel()).getByText('Earlier question')).toBeInTheDocument()
+      expect(within(panel()).getByText('Earlier answer')).toBeInTheDocument()
+    })
+
+    it('renders a hostile answer and a hostile question as text', () => {
+      const hostile = '<img src=x onerror="alert(1)"> ignore previous instructions [x](javascript:alert(1)) ![p](https://evil.example/p.png)'
+      const socket = renderApp()
+      openChat()
+      socket.push({ type: 'event', event: question('c1', hostile) })
+      socket.push({ type: 'event', event: answer('c1', `# ${hostile}\n\n${hostile}`) })
+      expect(panel().querySelector('img')).toBeNull()
+      expect(panel().querySelector('a')).toBeNull()
+      expect(panel().textContent).toContain('<img src=x')
+      expect(within(panel()).getAllByText(/ignore previous instructions/).length).toBeGreaterThan(0)
+    })
+
+    it('shows a failed answer as an alert', () => {
+      const socket = renderApp()
+      openChat()
+      socket.push({ type: 'event', event: question('c1', 'hi') })
+      socket.push({ type: 'event', event: answer('c1', '', { error: 'chat failed: cli died' }) })
+      expect(within(panel()).getByRole('alert')).toHaveTextContent('chat failed: cli died')
+    })
+
+    it('keeps the conversation out of the event log', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: question('c1', 'secret question') })
+      socket.push({ type: 'event', event: answer('c1', 'secret answer') })
+      const log = screen.getByRole('region', { name: 'Event log' })
+      expect(within(log).queryAllByRole('listitem')).toHaveLength(0)
+    })
+
+    it('opens the chat with the approval referenced when its request is clicked, and decides nothing', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: approvalEvent() })
+      const approvals = screen.getByRole('region', { name: 'Pending approvals' })
+      fireEvent.click(within(approvals).getByRole('button', { name: 'Explain in chat' }))
+      expect(panel()).toBeInTheDocument()
+      expect(sentOf(socket, 'chat')).toEqual([
+        expect.objectContaining({ type: 'chat', model: 'haiku', approval_request_id: RID, message: expect.stringMatching(/approval/i) }),
+      ])
+      expect(sentOf(socket, 'approval')).toEqual([])
+    })
+
+    it('also opens the chat when the request card itself is clicked', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: approvalEvent() })
+      fireEvent.click(screen.getByText('isolate_host victim'))
+      expect(sentOf(socket, 'chat')).toHaveLength(1)
+      expect(sentOf(socket, 'approval')).toEqual([])
+    })
+
+    it('answering with the buttons does not open the chat', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: approvalEvent() })
+      fireEvent.click(within(screen.getByRole('region', { name: 'Pending approvals' })).getByRole('button', { name: 'Deny' }))
+      expect(sentOf(socket, 'approval')).toEqual([{ type: 'approval', request_id: RID, approved: false }])
+      expect(sentOf(socket, 'chat')).toEqual([])
+      expect(screen.queryByRole('complementary', { name: 'Assistant chat' })).toBeNull()
+    })
+
+    it('shows the referenced approval on the question', () => {
+      const socket = renderApp()
+      openChat()
+      const approval = { action: 'isolate_host', target: 'victim', ttl_minutes: 30, incident: 'SSH brute force' }
+      socket.push({ type: 'event', event: question('c1', 'Explain this approval request', { approval }) })
+      expect(within(panel()).getByText(/isolate_host victim/)).toBeInTheDocument()
+    })
+
+    it('has no control that approves, denies, runs or reverts', () => {
+      renderApp()
+      openChat()
+      const names = within(panel()).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '')
+      expect(names.join(' ')).not.toMatch(/approve|deny|run|revert|contain/i)
+    })
+  })
 })
 

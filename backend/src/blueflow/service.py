@@ -24,12 +24,13 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
 from websockets.asyncio.server import Server, ServerConnection, broadcast, serve
 from websockets.exceptions import ConnectionClosed
 
 from blueflow.events import Event, EventBus
-from blueflow.models import ModelName
+from blueflow.chat import MAX_QUESTION_CHARS, ChatAgent
+from blueflow.models import DEFAULT_MODEL, ModelName
 from blueflow.reports import MAX_PATH_CHARS, ReportError, ReportStore
 from blueflow.response import ApprovalDecision, ApprovalRequest
 
@@ -84,8 +85,26 @@ class ReportRequest(_Strict):
     path: str = Field(min_length=1, max_length=MAX_PATH_CHARS)
 
 
+class ChatRequest(_Strict):
+    type: Literal["chat"]
+    message: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    model: ModelName | None = None
+    # The id of a pending approval the operator clicked: only used to look the request up.
+    approval_request_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+    @field_validator("message")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("message is blank")
+        return value
+
+
 ClientMessage = TypeAdapter(
-    Annotated[RunRequest | ApprovalAnswer | ReportsRequest | ReportRequest, Field(discriminator="type")]
+    Annotated[
+        RunRequest | ApprovalAnswer | ReportsRequest | ReportRequest | ChatRequest,
+        Field(discriminator="type"),
+    ]
 )
 
 
@@ -103,15 +122,30 @@ class UiApprovals:
         self._bus = bus
         self._clock = clock
         self._pending: dict[str, asyncio.Future[bool]] = {}
+        self._details: dict[str, dict[str, Any]] = {}
 
     def pending(self) -> list[str]:
         return list(self._pending)
+
+    def describe(self, request_id: str) -> dict[str, Any] | None:
+        """Read-only copy of a pending request (what the chat may explain); None once it is closed."""
+        details = self._details.get(request_id)
+        return None if details is None else dict(details)
+
+    def describe_all(self) -> list[dict[str, Any]]:
+        return [dict(d) for d in self._details.values()]
 
     async def ask(self, request: ApprovalRequest) -> ApprovalDecision:
         """Callback for ``CallbackApprover``: announce the request and wait for its answer."""
         request_id = uuid.uuid4().hex
         future: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
         self._pending[request_id] = future
+        self._details[request_id] = {
+            "request_id": request_id,
+            "incident": request.incident,
+            "action": request.decision.action.model_dump(),
+            "reasons": list(request.decision.reasons),
+        }
         self._bus.emit(
             "approval_requested",
             request_id=request_id,
@@ -130,6 +164,7 @@ class UiApprovals:
             )
         finally:
             self._pending.pop(request_id, None)
+            self._details.pop(request_id, None)
             self._bus.emit("approval_closed", request_id=request_id, approved=approved)
 
     def answer(self, request_id: str, approved: bool) -> bool:
@@ -144,16 +179,29 @@ class UiApprovals:
 
 
 class BlueFlowService:
-    def __init__(self, bus: EventBus, run: RunFn, approvals: UiApprovals, reports: ReportStore | None = None):
+    def __init__(
+        self,
+        bus: EventBus,
+        run: RunFn,
+        approvals: UiApprovals,
+        reports: ReportStore | None = None,
+        chat: ChatAgent | None = None,
+    ):
         self.bus = bus
         self.approvals = approvals
         self._reports = reports
+        self._chat = chat
         self._run = run
         self._task: asyncio.Task[None] | None = None
+        self._chat_task: asyncio.Task[None] | None = None
 
     @property
     def running(self) -> bool:
         return self._task is not None and not self._task.done()
+
+    @property
+    def chatting(self) -> bool:
+        return self._chat_task is not None and not self._chat_task.done()
 
     async def handle(self, raw: str | bytes) -> dict[str, Any]:
         if not isinstance(raw, str):
@@ -169,6 +217,8 @@ class BlueFlowService:
             return {"type": "ack", "run": "started"}
         if isinstance(message, ReportsRequest | ReportRequest):
             return await self._report_reply(message)
+        if isinstance(message, ChatRequest):
+            return self._start_chat(message)
         if not self.approvals.answer(message.request_id, message.approved):
             return _error("unknown or already answered approval request")
         return {"type": "ack", "request_id": message.request_id}
@@ -182,6 +232,51 @@ class BlueFlowService:
             return {"type": "report", **await asyncio.to_thread(self._reports.read, message.path)}
         except ReportError as exc:
             return {"type": "report_error", "path": message.path, "error": str(exc)}
+
+    def _start_chat(self, message: ChatRequest) -> dict[str, Any]:
+        """Ask the read-only chat in the background: a slow answer must never delay an approval click."""
+        if self._chat is None:
+            return _error("chat is not available")
+        if self.chatting:
+            return _error("a chat answer is already in progress")
+        referenced = None
+        if message.approval_request_id is not None:
+            referenced = self.approvals.describe(message.approval_request_id)
+            if referenced is None:
+                return _error("unknown or already answered approval request")
+        chat_id = uuid.uuid4().hex
+        model = message.model or DEFAULT_MODEL
+        data: dict[str, Any] = {"chat_id": chat_id, "message": message.message, "model": model}
+        if referenced is not None:
+            action = referenced["action"]
+            data["approval"] = {
+                "action": action["action"],
+                "target": action["target"],
+                "ttl_minutes": action["ttl_minutes"],
+                "incident": referenced["incident"],
+            }
+        self.bus.emit("chat_question", **data)
+        self._chat_task = asyncio.create_task(self._answer(chat_id, message.message, model, referenced))
+        return {"type": "ack", "chat": "started", "chat_id": chat_id}
+
+    async def _answer(self, chat_id: str, question: str, model: str, referenced: dict[str, Any] | None) -> None:
+        assert self._chat is not None
+        try:
+            answer = await self._chat.ask(
+                question,
+                model=model,
+                events=self.bus.recent(),
+                pending=self.approvals.describe_all(),
+                referenced=referenced,
+            )
+            text, error, cost = answer.text, answer.error, answer.cost_usd
+        except Exception as exc:  # noqa: BLE001 - the chat failing never takes the service down
+            text, error, cost = "", f"{type(exc).__name__}: {exc}", None
+        self.bus.emit("chat_answer", chat_id=chat_id, text=text, error=error, cost_usd=cost, model=model)
+
+    async def wait_chat_idle(self) -> None:
+        if self._chat_task is not None:
+            await self._chat_task
 
     async def wait_idle(self) -> None:
         if self._task is not None:

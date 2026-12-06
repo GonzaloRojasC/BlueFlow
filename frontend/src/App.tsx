@@ -1,9 +1,12 @@
 import '@xyflow/react/dist/style.css'
+import { useState } from 'react'
+import { ChatDock } from './components/ChatDock'
 import { FlowGraph } from './components/FlowGraph'
 import { GlyphIcon, Logo } from './components/icons'
 import { ApprovalPanel, EventLog, PhaseLane, RunControls, StatStrip } from './components/Panels'
 import { ReportSheet, ReportsCard } from './components/Reports'
 import { type SocketFactory, useEventStream } from './flow/useEventStream'
+import { DEFAULT_MODEL, type ModelName } from './models'
 import './App.css'
 
 const DEFAULT_URL = import.meta.env.VITE_BLUEFLOW_WS ?? 'ws://127.0.0.1:8765'
@@ -19,6 +22,23 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
     url,
     socketFactory,
   )
+  const [chatOpen, setChatOpen] = useState(false)
+  const [chatModel, setChatModel] = useState<ModelName>(DEFAULT_MODEL)
+  const chatBusy = state.chat.pendingId !== null
+
+  const askChat = (message: string, approvalRequestId?: string) =>
+    send({
+      type: 'chat',
+      message,
+      model: chatModel,
+      ...(approvalRequestId ? { approval_request_id: approvalRequestId } : {}),
+    })
+
+  // The approval itself stays a button; this only opens the chat and asks it to explain the request.
+  const explainApproval = (requestId: string) => {
+    setChatOpen(true)
+    if (!chatBusy) askChat('Explain this approval request: what is it, why was it raised and what are the risks?', requestId)
+  }
 
   return (
     <div className="app">
@@ -66,11 +86,22 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
           <ApprovalPanel
             approvals={state.approvals}
             onAnswer={(requestId, approved) => send({ type: 'approval', request_id: requestId, approved })}
+            onExplain={explainApproval}
           />
           <ReportsCard reports={reports} onOpen={openReport} onRefresh={requestReports} />
         </div>
       </div>
       <ReportSheet view={report} onClose={closeReport} />
+      <ChatDock
+        open={chatOpen}
+        onToggle={() => setChatOpen((open) => !open)}
+        onClose={() => setChatOpen(false)}
+        messages={state.chat.messages}
+        pending={chatBusy}
+        model={chatModel}
+        onModel={setChatModel}
+        onSend={(message) => askChat(message)}
+      />
     </div>
   )
 }

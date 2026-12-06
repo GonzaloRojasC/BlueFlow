@@ -190,6 +190,16 @@ class Orchestrator:
                 return None
             assert isinstance(run.output, TriageAssessment)
             incident.triage = run.output
+            self._emit(
+                "triage_assessed",
+                title=run.output.incident_title,
+                verdict=run.output.verdict,
+                severity=run.output.severity,
+                asset=run.output.asset,
+                confidence=run.output.confidence,
+                explanation=run.output.explanation,
+                go_back=run.output.go_back,
+            )
             if not (run.output.go_back and incident.can_go_back):
                 return run.output
             hint = run.output.go_back_reason or "more evidence requested"

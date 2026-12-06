@@ -174,9 +174,11 @@ export function RunControls({ status, run, lastError, onRun }: RunControlsProps)
 interface ApprovalPanelProps {
   approvals: PendingApproval[]
   onAnswer: (requestId: string, approved: boolean) => void
+  /** Opens the read-only chat with this request referenced; it never decides anything. */
+  onExplain: (requestId: string) => void
 }
 
-export function ApprovalPanel({ approvals, onAnswer }: ApprovalPanelProps) {
+export function ApprovalPanel({ approvals, onAnswer, onExplain }: ApprovalPanelProps) {
   return (
     <section className="card approvals" aria-label="Pending approvals">
       <header className="card__header">
@@ -192,7 +194,14 @@ export function ApprovalPanel({ approvals, onAnswer }: ApprovalPanelProps) {
         <p className="card__empty">Nothing waiting for a decision.</p>
       ) : (
         approvals.map((a) => (
-          <article key={a.requestId} className="approval">
+          <article
+            key={a.requestId}
+            className="approval"
+            onClick={(event) => {
+              // The decision buttons have their own handlers; only the card body explains.
+              if (!(event.target as HTMLElement).closest('button')) onExplain(a.requestId)
+            }}
+          >
             <header>
               <strong>
                 {a.action.action} {a.action.target}
@@ -208,6 +217,9 @@ export function ApprovalPanel({ approvals, onAnswer }: ApprovalPanelProps) {
               </button>
               <button type="button" className="btn-danger" onClick={() => onAnswer(a.requestId, false)}>
                 Deny
+              </button>
+              <button type="button" className="btn-ghost" onClick={() => onExplain(a.requestId)}>
+                Explain in chat
               </button>
             </div>
           </article>

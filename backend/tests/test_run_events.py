@@ -134,3 +134,21 @@ def test_without_a_bus_nothing_is_emitted_and_runs_still_work():
     orch, _ = orchestrator(runner)
     report = asyncio.run(orch.handle(since_minutes=30))
     assert report.error is None
+
+
+def test_the_triage_verdict_is_emitted_so_viewers_can_report_results():
+    runner = ScriptedRunner(
+        detection=[detection(INCIDENT)], triage=[triage(severity="high")], response=[plan(("block_ip", "172.30.0.2", 30))]
+    )
+    _, seen = run_with_events(runner)
+    (assessed,) = (e for e in seen if e.kind == "triage_assessed")
+    assert assessed.data == {
+        "title": INCIDENT["title"],
+        "verdict": "true_positive",
+        "severity": "high",
+        "asset": "victim",
+        "confidence": 0.8,
+        "explanation": "e",
+        "go_back": False,
+    }
+    assert assessed.incident_id

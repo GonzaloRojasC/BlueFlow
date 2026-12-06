@@ -123,3 +123,48 @@ describe('reduce', () => {
     expect(() => reduceAll(initialState, odd)).not.toThrow()
   })
 })
+
+describe('chat events', () => {
+  const question = (id: string, message = 'What happened?', extra: Record<string, unknown> = {}) =>
+    ev('chat_question', { chat_id: id, message, model: 'haiku', ...extra })
+  const answer = (id: string, text = 'Two things.', extra: Record<string, unknown> = {}) =>
+    ev('chat_answer', { chat_id: id, text, error: null, cost_usd: 0.002, model: 'haiku', ...extra })
+
+  it('turns a question and its answer into two messages and clears the pending flag', () => {
+    const asked = reduce(initialState, question('c1'))
+    expect(asked.chat.pendingId).toBe('c1')
+    expect(asked.chat.messages).toMatchObject([{ role: 'user', text: 'What happened?', model: 'haiku' }])
+    const done = reduce(asked, answer('c1'))
+    expect(done.chat.pendingId).toBeNull()
+    expect(done.chat.messages.map((m) => [m.role, m.text])).toEqual([
+      ['user', 'What happened?'],
+      ['assistant', 'Two things.'],
+    ])
+  })
+
+  it('keeps the referenced approval of a question and the error of an answer', () => {
+    const approval = { action: 'isolate_host', target: 'victim', ttl_minutes: 30, incident: 'SSH brute force' }
+    const state = reduceAll(initialState, [question('c1', 'Explain', { approval }), answer('c1', '', { error: 'chat failed' })])
+    expect(state.chat.messages[0].approval).toEqual(approval)
+    expect(state.chat.messages[1]).toMatchObject({ role: 'assistant', error: 'chat failed' })
+  })
+
+  it('does not put chat events in the event log', () => {
+    const state = reduceAll(initialState, [ev('run_started', {}), question('c1'), answer('c1')])
+    expect(state.log.map((e) => e.kind)).toEqual(['run_started'])
+    expect(state.lastSeq).toBe(seq)
+  })
+
+  it('ignores an answer nobody asked for and malformed chat events', () => {
+    const state = reduceAll(initialState, [answer('nope'), ev('chat_question', { message: 5 }), ev('chat_answer', { text: 5 })])
+    expect(state.chat.messages).toEqual([])
+    expect(state.chat.pendingId).toBeNull()
+  })
+
+  it('keeps the last 50 messages', () => {
+    const events = Array.from({ length: 40 }, (_, i) => [question(`c${i}`), answer(`c${i}`)]).flat()
+    const state = reduceAll(initialState, events)
+    expect(state.chat.messages).toHaveLength(50)
+    expect(state.chat.messages.at(-1)?.role).toBe('assistant')
+  })
+})

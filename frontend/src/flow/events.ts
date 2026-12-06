@@ -52,6 +52,7 @@ export type ClientMessage =
   | { type: 'approval'; request_id: string; approved: boolean }
   | { type: 'reports' }
   | { type: 'report'; path: string }
+  | { type: 'chat'; message: string; model?: string; approval_request_id?: string }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
