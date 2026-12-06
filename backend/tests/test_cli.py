@@ -221,3 +221,10 @@ def test_haiku_is_the_default_model_everywhere():
     assert parse_args(["serve"]).model == "haiku"
     assert evaluation_models(parse_args(["evaluate"])) == ["haiku"]
     assert evaluation_models(parse_args(["evaluate", "--model", "sonnet"])) == ["sonnet"]
+
+
+def test_serve_reads_reports_from_the_evidence_and_eval_folders():
+    args = parse_args(["serve"])
+    assert str(args.eval_dir).replace("\\", "/") == "runs/eval"
+    custom = parse_args(["serve", "--eval-dir", "elsewhere/eval"])
+    assert str(custom.eval_dir).replace("\\", "/") == "elsewhere/eval"

@@ -353,7 +353,8 @@
   grid-template-columns: minmax(0, 1.75fr) minmax(340px, 1fr);
   grid-template-areas:
     'topology ring'
-    'log approvals';
+    'log approvals'
+    'log reports';
   gap: 14px;
 }
 
@@ -369,6 +370,10 @@
   grid-area: log;
 }
 
+.reports {
+  grid-area: reports;
+}
+
 .approvals {
   grid-area: approvals;
 }
@@ -376,7 +381,7 @@
 @media (max-width: 1100px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'topology' 'ring' 'approvals' 'log';
+    grid-template-areas: 'topology' 'ring' 'approvals' 'reports' 'log';
   }
 
   .stats {
@@ -827,4 +832,324 @@
 
 .event--run_failed .event__text {
   background: none;
+}
+
+/* ---------- sheets (modal panels over the page) ---------- */
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  pointer-events: none;
+}
+
+.sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 27, 36, 0.28);
+  backdrop-filter: blur(3px);
+  pointer-events: auto;
+}
+
+.sheet__panel {
+  position: relative;
+  pointer-events: auto;
+  outline: none;
+  background: var(--card-solid);
+  box-shadow: 0 30px 80px -20px rgba(15, 27, 36, 0.45), 0 0 0 1px rgba(15, 27, 36, 0.06);
+  will-change: transform, opacity;
+}
+
+.sheet--side {
+  justify-content: flex-end;
+  padding: 16px;
+}
+
+.sheet--side .sheet__panel {
+  width: min(600px, 100%);
+  height: 100%;
+  border-radius: 20px;
+}
+
+.sheet--center {
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.sheet--center .sheet__panel {
+  width: min(640px, 100%);
+  max-height: 100%;
+  border-radius: 22px;
+}
+
+.sheet--window {
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.sheet--window .sheet__panel {
+  width: min(1240px, 100%);
+  height: min(860px, 100%);
+  border-radius: 26px;
+}
+
+/* ---------- report note (Notion-like page) ---------- */
+
+.note {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.note__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 0;
+}
+
+.note__page {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 44px 56px;
+  color: #2b3640;
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.note__title {
+  margin: 8px 0 2px;
+  font-size: 1.9rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.note__path {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.note__json {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f4f7f8;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: #eef2f4;
+}
+
+.icon-button:focus-visible,
+.report-item:focus-visible,
+.link-button:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.link-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--cyan);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ---------- formatted text (markdown) ---------- */
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md pre,
+.md .md-table {
+  margin: 0.7em 0;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  margin: 1.4em 0 0.4em;
+  line-height: 1.3;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.md .md-h1 {
+  font-size: 1.5rem;
+}
+
+.md .md-h2 {
+  font-size: 1.22rem;
+}
+
+.md .md-h3,
+.md .md-h4,
+.md .md-h5,
+.md .md-h6 {
+  font-size: 1.04rem;
+}
+
+.md ul,
+.md ol {
+  padding-left: 1.4em;
+}
+
+.md li + li {
+  margin-top: 0.25em;
+}
+
+.md code {
+  padding: 0.12em 0.4em;
+  border-radius: 6px;
+  background: #eef2f4;
+  font-size: 0.88em;
+}
+
+.md pre {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f4f7f8;
+  overflow-x: auto;
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+}
+
+.md blockquote {
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid var(--mint);
+  color: var(--ink-soft);
+}
+
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.2em 0;
+}
+
+.md a {
+  color: #0f7fa3;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.md .md-table {
+  overflow-x: auto;
+}
+
+.md table {
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.md th,
+.md td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.md th {
+  color: var(--ink-soft);
+  font-weight: 600;
+  background: #f4f7f8;
+}
+
+/* ---------- report list ---------- */
+
+.report-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.report-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-solid);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.report-item:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+
+.report-item__title {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.report-item__meta {
+  grid-row: span 2;
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-align: right;
+}
+
+.report-item__sub {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.report-list__more {
+  margin: 8px 2px 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-item {
+    transition: none;
+  }
 }

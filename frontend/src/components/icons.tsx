@@ -87,6 +87,28 @@ const GLYPHS: Record<string, ReactNode> = {
     </>
   ),
   pulse: <path d="M3 12h4l2.5-6 5 12 2.5-6h4" />,
+  report: (
+    <>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4M9 12h6M9 16h6M9 8h2" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  chat: (
+    <>
+      <path d="M4 5h16v11H11l-4.5 4v-4H4z" />
+      <path d="M8 9.5h8M8 12.5h5" />
+    </>
+  ),
+  send: <path d="M4 12l16-8-5 16-3.5-6.5z M11.5 13.5L20 4" />,
+  dashboard: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="8" rx="1.8" />
+      <rect x="13.5" y="3.5" width="7" height="5" rx="1.8" />
+      <rect x="13.5" y="11.5" width="7" height="9" rx="1.8" />
+      <rect x="3.5" y="14.5" width="7" height="6" rx="1.8" />
+    </>
+  ),
   approvalWait: (
     <>
       <circle cx="12" cy="12" r="8.5" />

@@ -2,6 +2,7 @@ import '@xyflow/react/dist/style.css'
 import { FlowGraph } from './components/FlowGraph'
 import { GlyphIcon, Logo } from './components/icons'
 import { ApprovalPanel, EventLog, PhaseLane, RunControls, StatStrip } from './components/Panels'
+import { ReportSheet, ReportsCard } from './components/Reports'
 import { type SocketFactory, useEventStream } from './flow/useEventStream'
 import './App.css'
 
@@ -14,7 +15,10 @@ interface AppProps {
 
 /** Container: owns the live connection and hands plain data to the presentational parts. */
 function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
-  const { state, status, lastError, send } = useEventStream(url, socketFactory)
+  const { state, status, lastError, send, reports, report, requestReports, openReport, closeReport } = useEventStream(
+    url,
+    socketFactory,
+  )
 
   return (
     <div className="app">
@@ -63,8 +67,10 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
             approvals={state.approvals}
             onAnswer={(requestId, approved) => send({ type: 'approval', request_id: requestId, approved })}
           />
+          <ReportsCard reports={reports} onOpen={openReport} onRefresh={requestReports} />
         </div>
       </div>
+      <ReportSheet view={report} onClose={closeReport} />
     </div>
   )
 }

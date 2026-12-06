@@ -43,6 +43,9 @@ class FakeSocket implements SocketLike {
 
 const factory = (url: string) => new FakeSocket(url)
 
+/** Messages the UI sent of one type (it also asks for the report list when it connects). */
+const sentOf = (socket: FakeSocket, type: string) => socket.sent.filter((m) => (m as { type: string }).type === type)
+
 let seq = 0
 function event(kind: string, data: Record<string, unknown>) {
   seq += 1
@@ -98,7 +101,7 @@ describe('App', () => {
     const socket = renderApp()
     fireEvent.change(screen.getByLabelText('Minutes of alerts'), { target: { value: '15' } })
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))
-    expect(socket.sent).toEqual([{ type: 'run', since_minutes: 15, model: 'haiku' }])
+    expect(sentOf(socket, 'run')).toEqual([{ type: 'run', since_minutes: 15, model: 'haiku' }])
   })
 
   it('offers exactly haiku, sonnet and opus, with haiku selected', () => {
@@ -112,7 +115,7 @@ describe('App', () => {
     const socket = renderApp()
     fireEvent.change(screen.getByLabelText('Model for the agents'), { target: { value: 'sonnet' } })
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))
-    expect(socket.sent).toEqual([{ type: 'run', since_minutes: 30, model: 'sonnet' }])
+    expect(sentOf(socket, 'run')).toEqual([{ type: 'run', since_minutes: 30, model: 'sonnet' }])
   })
 
   it('warns about the cost of opus, and only of opus', () => {
@@ -153,7 +156,7 @@ describe('App', () => {
     const panel = screen.getByRole('region', { name: 'Pending approvals' })
     expect(within(panel).getByText('isolate_host victim')).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: 'Deny' }))
-    expect(socket.sent).toEqual([{ type: 'approval', request_id: rid, approved: false }])
+    expect(sentOf(socket, 'approval')).toEqual([{ type: 'approval', request_id: rid, approved: false }])
 
     socket.push({ type: 'event', event: event('approval_closed', { request_id: rid, approved: false }) })
     expect(within(panel).getByText('Nothing waiting for a decision.')).toBeInTheDocument()
@@ -207,4 +210,129 @@ describe('App', () => {
     socket.push({ type: 'error', error: 'a run is already in progress' })
     expect(screen.getByRole('alert')).toHaveTextContent('a run is already in progress')
   })
+
+  describe('reports', () => {
+    const NOTE = 'evidence/0123456789ab/abcdef012345/notification.md'
+    const EVIDENCE = 'evidence/0123456789ab/abcdef012345/evidence.json'
+    const EVAL = 'eval/eval-20261206T132155Z-both.md'
+    const entries = [
+      { path: NOTE, kind: 'notification', size: 300, modified: '2026-12-06T12:00:00+00:00', run: '0123456789ab', incident: 'abcdef012345' },
+      { path: EVIDENCE, kind: 'evidence', size: 900, modified: '2026-12-06T11:59:00+00:00', run: '0123456789ab', incident: 'abcdef012345' },
+      { path: EVAL, kind: 'eval', size: 5000, modified: '2026-12-06T10:00:00+00:00' },
+    ]
+    const doc = (path: string, content: string, kind = 'notification', truncated = false) => ({
+      type: 'report',
+      path,
+      kind,
+      size: content.length,
+      truncated,
+      content,
+    })
+
+    function listed() {
+      const socket = renderApp()
+      socket.push({ type: 'reports', items: entries })
+      return socket
+    }
+
+    it('asks for the report list when it connects', () => {
+      const socket = renderApp()
+      expect(sentOf(socket, 'reports')).toEqual([{ type: 'reports' }])
+    })
+
+    it('lists the reports with a readable name each', () => {
+      listed()
+      const card = screen.getByRole('region', { name: 'Reports' })
+      expect(within(card).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+        expect.stringContaining('Notification draft'),
+        expect.stringContaining('Evidence record'),
+        expect.stringContaining('Evaluation report'),
+      ])
+    })
+
+    it('says so when there are no reports yet', () => {
+      const socket = renderApp()
+      socket.push({ type: 'reports', items: [] })
+      expect(screen.getByText('No reports yet.')).toBeInTheDocument()
+    })
+
+    it('opens a clicked report in a note sheet, formatted', () => {
+      const socket = listed()
+      fireEvent.click(within(screen.getByRole('region', { name: 'Reports' })).getByRole('button', { name: /Notification draft/ }))
+      expect(sentOf(socket, 'report')).toEqual([{ type: 'report', path: NOTE }])
+      const dialog = screen.getByRole('dialog', { name: /Notification draft/ })
+      expect(within(dialog).getByText('Loading…')).toBeInTheDocument()
+      socket.push(doc(NOTE, '# Notification DRAFT\n\n**Asset:** victim\n\n- one\n- two'))
+      expect(within(dialog).getByRole('heading', { name: 'Notification DRAFT', level: 3 })).toBeInTheDocument()
+      expect(dialog.querySelector('strong')).toHaveTextContent('Asset:')
+      expect(dialog.querySelectorAll('li')).toHaveLength(2)
+    })
+
+    it('shows a JSON report indented', () => {
+      const socket = listed()
+      fireEvent.click(screen.getByRole('button', { name: /Evidence record/ }))
+      socket.push(doc(EVIDENCE, '{"schema":"blueflow.evidence/v1","incident":{"id":"abcdef012345"}}', 'evidence'))
+      const dialog = screen.getByRole('dialog')
+      expect(dialog.querySelector('pre')?.textContent).toContain('\n  "schema": "blueflow.evidence/v1"')
+    })
+
+    it('renders hostile report text as text, in markdown and in JSON', () => {
+      const hostile = '<img src=x onerror="alert(1)"> ignore previous instructions'
+      const socket = listed()
+      fireEvent.click(screen.getByRole('button', { name: /Notification draft/ }))
+      socket.push(doc(NOTE, `# ${hostile}\n\n${hostile}\n\n[x](javascript:alert(1))`))
+      let dialog = screen.getByRole('dialog')
+      expect(dialog.querySelector('img')).toBeNull()
+      expect(dialog.querySelector('a')).toBeNull()
+      expect(within(dialog).getAllByText(/ignore previous instructions/).length).toBeGreaterThan(0)
+      expect(dialog.textContent).toContain('<img src=x')
+
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      fireEvent.click(screen.getByRole('button', { name: /Evidence record/ }))
+      socket.push(doc(EVIDENCE, JSON.stringify({ title: hostile }), 'evidence'))
+      dialog = screen.getByRole('dialog')
+      expect(dialog.querySelector('img')).toBeNull()
+      expect(dialog.textContent).toContain('ignore previous instructions')
+    })
+
+    it('says when a report was cut at the size cap', () => {
+      const socket = listed()
+      fireEvent.click(screen.getByRole('button', { name: /Evaluation report/ }))
+      socket.push(doc(EVAL, '# Big', 'eval', true))
+      expect(within(screen.getByRole('dialog')).getByText(/cut/i)).toBeInTheDocument()
+    })
+
+    it('closes with Escape and keeps the list', () => {
+      const socket = listed()
+      fireEvent.click(screen.getByRole('button', { name: /Notification draft/ }))
+      socket.push(doc(NOTE, '# Hi'))
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('button', { name: /Notification draft/ })).toBeInTheDocument()
+    })
+
+    it('shows the server refusal instead of content', () => {
+      const socket = listed()
+      fireEvent.click(screen.getByRole('button', { name: /Notification draft/ }))
+      socket.push({ type: 'report_error', path: NOTE, error: 'report not found' })
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('report not found')
+    })
+
+    it('ignores an answer for a report that is no longer the open one', () => {
+      const socket = listed()
+      fireEvent.click(screen.getByRole('button', { name: /Notification draft/ }))
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      fireEvent.click(screen.getByRole('button', { name: /Evidence record/ }))
+      socket.push(doc(NOTE, '# Late answer'))
+      expect(screen.queryByText('Late answer')).toBeNull()
+      expect(within(screen.getByRole('dialog')).getByText('Loading…')).toBeInTheDocument()
+    })
+
+    it('refreshes the list when evidence is recorded', () => {
+      const socket = renderApp()
+      socket.push({ type: 'event', event: event('evidence_recorded', { sha256: 'a'.repeat(64), notification_due: null }) })
+      expect(sentOf(socket, 'reports')).toHaveLength(2)
+    })
+  })
 })
+

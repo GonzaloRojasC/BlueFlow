@@ -16,15 +16,42 @@ export interface BlueFlowEvent {
   data: Record<string, unknown>
 }
 
+export type ReportKind = 'evidence' | 'notification' | 'lessons' | 'eval'
+const REPORT_KINDS: readonly string[] = ['evidence', 'notification', 'lessons', 'eval']
+
+/** One listed report; `path` is the virtual path the server accepts back (never a disk path). */
+export interface ReportEntry {
+  path: string
+  kind: ReportKind
+  size: number
+  modified: string
+  run?: string
+  incident?: string
+}
+
+export interface ReportDoc {
+  path: string
+  kind: ReportKind
+  size: number
+  truncated: boolean
+  /** File text: model-written or log-derived, so only ever rendered as safe markdown or plain text. */
+  content: string
+}
+
 export type ServerMessage =
   | { type: 'snapshot'; events: BlueFlowEvent[] }
   | { type: 'event'; event: BlueFlowEvent }
   | { type: 'ack'; run?: string; request_id?: string }
   | { type: 'error'; error: string }
+  | { type: 'reports'; items: ReportEntry[] }
+  | { type: 'report'; doc: ReportDoc }
+  | { type: 'report_error'; path: string; error: string }
 
 export type ClientMessage =
   | { type: 'run'; since_minutes: number; model?: string }
   | { type: 'approval'; request_id: string; approved: boolean }
+  | { type: 'reports' }
+  | { type: 'report'; path: string }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -46,6 +73,25 @@ export function asEvent(value: unknown): BlueFlowEvent | null {
     phase: phase ?? null,
     data,
   }
+}
+
+const isKind = (value: unknown): value is ReportKind => typeof value === 'string' && REPORT_KINDS.includes(value)
+
+function asReportEntry(value: unknown): ReportEntry | null {
+  if (!isRecord(value)) return null
+  const { path, kind, size, modified, run, incident } = value
+  if (typeof path !== 'string' || !isKind(kind) || typeof size !== 'number' || typeof modified !== 'string') return null
+  const entry: ReportEntry = { path, kind, size, modified }
+  if (typeof run === 'string') entry.run = run
+  if (typeof incident === 'string') entry.incident = incident
+  return entry
+}
+
+function asReportDoc(value: Record<string, unknown>): ReportDoc | null {
+  const { path, kind, size, truncated, content } = value
+  if (typeof path !== 'string' || !isKind(kind) || typeof size !== 'number') return null
+  if (typeof truncated !== 'boolean' || typeof content !== 'string') return null
+  return { path, kind, size, truncated, content }
 }
 
 export function parseServerMessage(raw: string): ServerMessage | null {
@@ -74,6 +120,18 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     }
     case 'error':
       return typeof value.error === 'string' ? { type: 'error', error: value.error } : null
+    case 'reports': {
+      if (!Array.isArray(value.items)) return null
+      return { type: 'reports', items: value.items.map(asReportEntry).filter((e): e is ReportEntry => e !== null) }
+    }
+    case 'report': {
+      const doc = asReportDoc(value)
+      return doc ? { type: 'report', doc } : null
+    }
+    case 'report_error':
+      return typeof value.path === 'string' && typeof value.error === 'string'
+        ? { type: 'report_error', path: value.path, error: value.error }
+        : null
     default:
       return null
   }

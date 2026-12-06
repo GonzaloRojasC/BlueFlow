@@ -36,6 +36,7 @@ from blueflow.response import (
 
 EXIT_POLL_SECONDS = 30.0
 DEFAULT_EVIDENCE = Path("runs/evidence")
+DEFAULT_EVAL = Path("runs/eval")
 # Default model for every phase agent: after T8 (odd L59) haiku matched or beat sonnet on the
 # evaluation scenarios at a fraction of the cost.
 DEFAULT_MODEL = _DEFAULT_MODEL
@@ -75,6 +76,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     srv.add_argument("--model", default=DEFAULT_MODEL, help=f"model for every phase agent (default {DEFAULT_MODEL})")
     srv.add_argument("--audit", type=Path, default=Path("runs/audit.jsonl"), help="JSONL audit log of every event")
     srv.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE, help=EVIDENCE_HELP)
+    srv.add_argument(
+        "--eval-dir", type=Path, default=DEFAULT_EVAL, help="evaluation reports the UI may list and read (default runs/eval)"
+    )
     srv.add_argument(
         "--approval-timeout", type=float, default=300.0, help="seconds to wait for a human answer (default 300)"
     )
@@ -253,6 +257,7 @@ async def serve_forever(args: argparse.Namespace) -> None:
     """Long-running service: scheduler alive, events to the audit log and the UI (T6.3)."""
     from blueflow.events import AuditLog, EventBus
     from blueflow.orchestrator.runner import PhaseRunner, sdk_observer
+    from blueflow.reports import ReportStore
     from blueflow.service import DEFAULT_ORIGINS, BlueFlowService, UiApprovals, start_server
 
     bus = EventBus()
@@ -280,7 +285,7 @@ async def serve_forever(args: argparse.Namespace) -> None:
         return PhaseRunner(servers, model=model, on_message=sdk_observer(bus))
 
     run = make_run(runner_for, gate, bus, EvidenceStore(args.evidence), default_model=args.model)
-    service = BlueFlowService(bus, run, approvals)
+    service = BlueFlowService(bus, run, approvals, reports=ReportStore(args.evidence, args.eval_dir))
     scheduler.start()
     server = await start_server(service, args.host, args.port, args.origin or DEFAULT_ORIGINS)
     print(f"blueflow serve: ws://{args.host}:{args.port} (audit: {args.audit}); Ctrl+C to stop", file=sys.stderr)

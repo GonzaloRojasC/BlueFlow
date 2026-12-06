@@ -30,6 +30,7 @@ from websockets.exceptions import ConnectionClosed
 
 from blueflow.events import Event, EventBus
 from blueflow.models import ModelName
+from blueflow.reports import MAX_PATH_CHARS, ReportError, ReportStore
 from blueflow.response import ApprovalDecision, ApprovalRequest
 
 MAX_MESSAGE_BYTES = 4096
@@ -74,7 +75,18 @@ class ApprovalAnswer(_Strict):
     approved: bool
 
 
-ClientMessage = TypeAdapter(Annotated[RunRequest | ApprovalAnswer, Field(discriminator="type")])
+class ReportsRequest(_Strict):
+    type: Literal["reports"]
+
+
+class ReportRequest(_Strict):
+    type: Literal["report"]
+    path: str = Field(min_length=1, max_length=MAX_PATH_CHARS)
+
+
+ClientMessage = TypeAdapter(
+    Annotated[RunRequest | ApprovalAnswer | ReportsRequest | ReportRequest, Field(discriminator="type")]
+)
 
 
 def _error(message: str) -> dict[str, str]:
@@ -132,9 +144,10 @@ class UiApprovals:
 
 
 class BlueFlowService:
-    def __init__(self, bus: EventBus, run: RunFn, approvals: UiApprovals):
+    def __init__(self, bus: EventBus, run: RunFn, approvals: UiApprovals, reports: ReportStore | None = None):
         self.bus = bus
         self.approvals = approvals
+        self._reports = reports
         self._run = run
         self._task: asyncio.Task[None] | None = None
 
@@ -154,9 +167,21 @@ class BlueFlowService:
                 return _error("a run is already in progress")
             self._task = asyncio.create_task(self._guarded(message.since_minutes, message.model))
             return {"type": "ack", "run": "started"}
+        if isinstance(message, ReportsRequest | ReportRequest):
+            return await self._report_reply(message)
         if not self.approvals.answer(message.request_id, message.approved):
             return _error("unknown or already answered approval request")
         return {"type": "ack", "request_id": message.request_id}
+
+    async def _report_reply(self, message: ReportsRequest | ReportRequest) -> dict[str, Any]:
+        if self._reports is None:
+            return _error("reports are not available")
+        if isinstance(message, ReportsRequest):
+            return {"type": "reports", "items": await asyncio.to_thread(self._reports.list)}
+        try:
+            return {"type": "report", **await asyncio.to_thread(self._reports.read, message.path)}
+        except ReportError as exc:
+            return {"type": "report_error", "path": message.path, "error": str(exc)}
 
     async def wait_idle(self) -> None:
         if self._task is not None:
