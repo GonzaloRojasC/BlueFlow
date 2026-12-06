@@ -79,6 +79,9 @@ class Incident:
     plan: ResponsePlan | None = None
     # Gate outcomes (blueflow.response.ActionOutcome), kept generic to avoid an import cycle.
     outcomes: list[Any] = field(default_factory=list)
+    # Set on closure (T7): SHA-256 of evidence.json when a store wrote it, and the lessons.
+    evidence_sha256: str | None = None
+    lessons: Any = None
 
     @classmethod
     def open(cls, candidate: IncidentCandidate, at: datetime) -> Incident:

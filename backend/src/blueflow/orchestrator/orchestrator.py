@@ -9,7 +9,8 @@ One run:
 3. Only true positives of enough severity enter 04 policy: the response agent
    proposes actions and the ``ResponseGate`` applies policy, approval (05) and
    containment (06).
-4. 07 evidence and 08 lessons are recorded stubs until T7.
+4. 07 evidence and 08 lessons close every incident in code (``blueflow.closure``):
+   hashed evidence, a notification draft due within 48 h, lessons learned.
 
 Every agent failure is recorded as a transition reason and the incident moves
 on to evidence; nothing an agent returns can skip a gate.
@@ -25,6 +26,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 
+from blueflow.closure import EvidenceStore, lessons_for
 from blueflow.events import EventBus
 from blueflow.orchestrator.runner import PhaseRun
 from blueflow.orchestrator.state import Incident, Phase
@@ -49,6 +51,7 @@ class Runner(Protocol):
 @dataclass
 class RunReport:
     started_at: datetime
+    run_id: str = ""
     detection: PhaseRun | None = None
     incidents: list[Incident] = field(default_factory=list)
     runs: list[PhaseRun] = field(default_factory=list)
@@ -83,16 +86,20 @@ class Orchestrator:
         clock: Callable[[], datetime] = _utcnow,
         agents: dict[str, PhaseAgent] | None = None,
         events: EventBus | None = None,
+        evidence: EvidenceStore | None = None,
     ):
         self._runner = runner
         self._gate = gate
         self._clock = clock
         self._agents = agents or PHASE_AGENTS
         self._events = events
+        self._evidence = evidence
+        self._run_id = ""
 
     async def handle(self, since_minutes: int = 60) -> RunReport:
-        report = RunReport(started_at=self._clock())
-        with self._scope(run_id=uuid.uuid4().hex[:12]):
+        report = RunReport(started_at=self._clock(), run_id=uuid.uuid4().hex[:12])
+        self._run_id = report.run_id
+        with self._scope(run_id=report.run_id):
             self._emit("run_started", since_minutes=since_minutes)
             await self._handle_run(report, since_minutes)
             self._emit(
@@ -123,36 +130,38 @@ class Orchestrator:
                     self._recover(incident, f"orchestration error: {type(exc).__name__}: {exc}")
 
     def _recover(self, incident: Incident, reason: str) -> None:
-        """Walk an interrupted incident to closed through evidence and lessons."""
-        path = {
+        """Walk an interrupted incident to 07 evidence, then close it like any other."""
+        to_evidence = {
             Phase.DETECTION: Phase.TRIAGE,
             Phase.TRIAGE: Phase.EVIDENCE,
             Phase.POLICY: Phase.EVIDENCE,
             Phase.APPROVAL: Phase.EVIDENCE,
             Phase.CONTAINMENT: Phase.EVIDENCE,
-            Phase.EVIDENCE: Phase.LESSONS,
-            Phase.LESSONS: Phase.CLOSED,
         }
-        while incident.phase in path:
-            self._advance(incident, path[incident.phase], reason)
+        while incident.phase in to_evidence:
+            self._advance(incident, to_evidence[incident.phase], reason)
+        if incident.phase is Phase.EVIDENCE:
+            self._close(incident)
+        elif incident.phase is Phase.LESSONS:
+            self._advance(incident, Phase.CLOSED, reason)
 
     # --- phases --------------------------------------------------------------------
 
     async def _handle_incident(self, report: RunReport, incident: Incident) -> None:
         assessment = await self._triage(report, incident)
         if assessment is None:
-            await self._close(incident)
+            self._close(incident)
             return
         if assessment.verdict != "true_positive" or assessment.severity not in self.RESPOND_TO:
             self._advance(incident, Phase.EVIDENCE, f"no response: {assessment.verdict}, {assessment.severity}")
-            await self._close(incident)
+            self._close(incident)
             return
 
         self._advance(incident, Phase.POLICY, f"respond: {assessment.verdict}, {assessment.severity}")
         planning = await self._run(report, "response", self._response_task(incident, assessment))
         if not planning.ok:
             self._advance(incident, Phase.EVIDENCE, f"response planning failed: {planning.error}")
-            await self._close(incident)
+            self._close(incident)
             return
         assert isinstance(planning.output, ResponsePlan)
         incident.plan = planning.output
@@ -169,7 +178,7 @@ class Orchestrator:
         if executed:
             self._advance(incident, Phase.CONTAINMENT, f"{len(executed)} action(s) applied with expiry")
         self._advance(incident, Phase.EVIDENCE, f"{len(executed)} of {len(outcomes)} proposed action(s) executed")
-        await self._close(incident)
+        self._close(incident)
 
     async def _triage(self, report: RunReport, incident: Incident) -> TriageAssessment | None:
         hint = None
@@ -193,10 +202,41 @@ class Orchestrator:
                 why = redetection.error if not redetection.ok else "no incident found"
                 self._advance(incident, Phase.TRIAGE, f"re-detection gave nothing new ({why})")
 
-    async def _close(self, incident: Incident) -> None:
-        # Placeholders until T7 adds the evidence and lessons agents.
-        self._advance(incident, Phase.LESSONS, "evidence recorded in the run report (T7 adds hashing)")
-        self._advance(incident, Phase.CLOSED, "lessons pending (T7)")
+    def _close(self, incident: Incident) -> None:
+        """07 evidence and 08 lessons (T7): deterministic, and a storage failure never keeps it open."""
+        files = None
+        if self._evidence is None:
+            reason = "evidence kept in the run report (no evidence store)"
+        else:
+            try:
+                files = self._evidence.write_evidence(incident, self._run_id)
+            except Exception as exc:  # noqa: BLE001 - record it; the incident still closes
+                reason = f"evidence write failed: {type(exc).__name__}: {exc}"
+            else:
+                incident.evidence_sha256 = files.evidence_sha256
+                due = files.notification_due
+                reason = f"evidence sha256 {files.evidence_sha256[:16]}" + (
+                    f", notification due {due.isoformat()}" if due else ", no notification needed"
+                )
+                self._emit(
+                    "evidence_recorded",
+                    sha256=files.evidence_sha256,
+                    folder=str(files.folder),
+                    notification_due=due.isoformat() if due else None,
+                )
+        self._advance(incident, Phase.LESSONS, reason)
+
+        lessons = lessons_for(incident, now=self._clock())
+        incident.lessons = lessons
+        manifest_hash = None
+        if files is not None:
+            try:
+                manifest_hash = self._evidence.write_lessons(files, lessons)
+            except Exception as exc:  # noqa: BLE001 - lessons stay in the report and the event
+                lessons = type(lessons)([*lessons.items, f"lessons write failed: {type(exc).__name__}: {exc}"], lessons.metrics)
+                incident.lessons = lessons
+        self._emit("lessons_recorded", items=lessons.items, metrics=lessons.metrics, manifest_hash=manifest_hash)
+        self._advance(incident, Phase.CLOSED, f"{len(lessons.items)} lesson(s) recorded")
 
     # --- helpers -------------------------------------------------------------------
 
