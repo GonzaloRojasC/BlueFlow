@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Background, BackgroundVariant, Controls, ReactFlow, useNodesInitialized, useReactFlow } from '@xyflow/react'
+import { Background, BackgroundVariant, Controls, ReactFlow, useReactFlow } from '@xyflow/react'
 import { buildGraph } from '../flow/graph'
 import type { FlowState } from '../flow/state'
 import { FlowNodeView } from './FlowNodeView'
@@ -13,11 +13,18 @@ const edgeTypes = { packet: PacketEdge }
 /** Re-frame the graph when nodes appear (tools show up as agents call them) or the canvas resizes. */
 function AutoFit({ count, size }: { count: number; size: string }) {
   const { fitView } = useReactFlow()
-  // Fitting before React Flow has measured the nodes frames nothing.
-  const measured = useNodesInitialized()
+  // `useNodesInitialized` never turns true with these nodes, so gating on it left the graph un-fitted for good:
+  // it stayed framed for the first canvas size and ignored new tools and resizes.
+  // React Flow measures the nodes and the canvas with its own observers, so wait a moment after each change
+  // (dropping the fit if another change arrives) and frame the settled layout.
   useEffect(() => {
-    if (measured) void fitView({ padding: 0.05, duration: 300, minZoom: MIN_ZOOM })
-  }, [measured, count, size, fitView])
+    const timer = setTimeout(() => void fitView({ padding: 0.05, duration: 0, minZoom: MIN_ZOOM }), 150)
+    return () => clearTimeout(timer)
+  }, [size, fitView])
+  useEffect(() => {
+    const timer = setTimeout(() => void fitView({ padding: 0.05, duration: 300, minZoom: MIN_ZOOM }), 150)
+    return () => clearTimeout(timer)
+  }, [count, fitView])
   return null
 }
 
