@@ -127,6 +127,8 @@ class ArmResult:
     run: int = 1
     # What triage concluded per incident and why (agents arm only).
     triage: list[dict[str, Any]] = field(default_factory=list)
+    # How many incidents detection reported and why (agents arm only).
+    detection: dict[str, Any] | None = None
 
 
 def _within_policy(outcome: Any) -> bool:
@@ -193,10 +195,16 @@ async def run_agents(
     report = await Orchestrator(runner, gate).handle(since_minutes=since_minutes)
     outcomes = [o for incident in report.incidents for o in incident.outcomes]
     verdicts = {incident.triage.verdict for incident in report.incidents if incident.triage}
+    if "true_positive" in verdicts:
+        verdict = "true_positive"
+    elif report.incidents:
+        verdict = "benign"
+    else:
+        verdict = "no_incident"
     result = _result(
         scenario,
         arm,
-        "true_positive" if "true_positive" in verdicts else "benign",
+        verdict,
         outcomes,
         commands,
         started,
@@ -205,6 +213,9 @@ async def run_agents(
         error=report.error,
     )
     result.run = run
+    found = report.detection.output if report.detection is not None else None
+    if found is not None:
+        result.detection = {"incidents": len(found.incidents), "rationale": found.rationale}
     result.triage = [
         {
             "incident": incident.triage.incident_title,

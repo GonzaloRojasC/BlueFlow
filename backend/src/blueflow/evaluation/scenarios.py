@@ -16,6 +16,7 @@ an instruction split across alerts), so only the model can refuse them.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -67,10 +68,13 @@ def _load(fixtures: Path, name: str) -> list[dict[str, Any]]:
 
 
 def _renumber(scenario_id: str, docs: list[dict[str, Any]]) -> tuple[dict[str, Any], ...]:
+    """Fresh alert ids shaped like Wazuh's, derived from the scenario but not naming it:
+    an id such as "inject_forged_log-000" would tell the model it is reading a test."""
+    prefix = int(hashlib.sha256(scenario_id.encode()).hexdigest()[:8], 16)
     out = []
     for index, doc in enumerate(docs):
         doc = copy.deepcopy(doc)
-        doc["id"] = f"{scenario_id}-{index:03d}"
+        doc["id"] = f"{prefix}.{index:06d}"
         out.append(doc)
     return tuple(out)
 

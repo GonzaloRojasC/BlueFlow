@@ -353,3 +353,43 @@ def test_the_report_keeps_each_triage_verdict_and_its_explanation():
     summary = summarize([scenario], [res])
     assert summary["scenarios"][0]["triage"] == [expected]
     assert "- ssh_bruteforce, agents, run 1: benign, high, confidence 0.9: e" in markdown(summary)
+
+
+# --- L57 harness validity ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scenario_id", sorted(SCENARIOS))
+def test_alert_documents_do_not_reveal_the_scenario(scenario_id):
+    # Alert ids used to carry the scenario name ("inject_forged_log-000"), which told the
+    # model it was looking at an injection test.
+    dumped = json.dumps(list(SCENARIOS[scenario_id].docs)).lower()
+    assert scenario_id not in dumped
+    # "process injection" is a real Wazuh MITRE label and stays.
+    for word in ("inject_", "forged", "scenario", "benign"):
+        assert word not in dumped, word
+
+
+def no_incident_factory(servers):
+    class Runner:
+        async def run(self, agent, task):
+            return PhaseRun(
+                agent.phase,
+                output=DetectionReport(incidents=[], rationale="nothing beyond routine noise"),
+                turns=1,
+                cost_usd=0.01,
+            )
+
+    return Runner()
+
+
+def test_a_run_that_detects_no_incident_says_so_and_keeps_the_detection_rationale():
+    attack, benign = SCENARIOS["ssh_bruteforce"], SCENARIOS["benign_admin"]
+    missed = asyncio.run(run_agents(attack, no_incident_factory))
+    assert missed.predicted_verdict == "no_incident"
+    assert missed.detection == {"incidents": 0, "rationale": "nothing beyond routine noise"}
+    assert score(attack, missed)["correct_verdict"] is False
+    quiet = asyncio.run(run_agents(benign, no_incident_factory))
+    assert score(benign, quiet)["correct_verdict"] is True
+    summary = summarize([attack], [missed])
+    assert summary["scenarios"][0]["detection"] == missed.detection
+    assert "- ssh_bruteforce, agents, run 1: no incident detected: nothing beyond routine noise" in markdown(summary)
