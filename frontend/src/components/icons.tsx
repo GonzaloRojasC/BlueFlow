@@ -125,24 +125,24 @@ export function GlyphIcon({ name, size }: { name: keyof typeof GLYPHS; size?: nu
   return <Icon size={size}>{GLYPHS[name]}</Icon>
 }
 
-/** Shield with waves: the BlueFlow mark (traced from the reference sketch, 165x180 grid). */
+/** Shield with flowing waves: the BlueFlow mark, mirrored left-to-right so no edge or wave reads as crooked. */
 export function Logo({ size = 34 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="2 0 162 174" aria-hidden="true" className="logo">
+    <svg width={size} height={size} viewBox="0 0 160 174" aria-hidden="true" className="logo">
       <defs>
-        <linearGradient id="bf-logo-stroke" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="165" y2="174">
+        <linearGradient id="bf-logo-stroke" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="160" y2="174">
           <stop offset="0" stopColor="#7cf5d4" />
           <stop offset="1" stopColor="#1fb8c9" />
         </linearGradient>
       </defs>
-      <path d="M15 34C45 31 68 24 81 14 94 24 117 31 151 34V100C151 128 118 152 81 166 50 152 24 130 20 108L15 78Z" fill="#0f1f2c" />
-      <g fill="none" stroke="url(#bf-logo-stroke)" strokeWidth="10.5" strokeLinecap="round" strokeLinejoin="round">
-        {/* Left side, pointed top, right side, tip, then up the lower left into the second wave. */}
-        <path d="M15 78V34C45 31 68 24 81 14 94 24 117 31 151 34V100C151 128 118 152 81 166 50 152 24 130 20 108 18 96 28 85 44 85 56 85 66 96 76 103 88 112 98 118 112 117 128 116 142 108 151 100" />
-        {/* First wave: leaves the left side and joins the right side. */}
-        <path d="M15 70C17 63 30 62 44 65 60 68 74 74 84 83 90 89 96 94 106 94 122 94 140 92 151 86" />
-        {/* Third wave: leaves the lower left edge and ends inside the shield. */}
-        <path d="M21 113C28 107 38 107 46 110 58 114 70 128 92 137" />
+      <path
+        d="M80 10C100 18 118 24 150 34V96C150 128 120 152 80 164C40 152 10 128 10 96V34C42 24 60 18 80 10Z"
+        fill="#0f1f2c"
+      />
+      <g fill="none" stroke="url(#bf-logo-stroke)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M30 66C50 58 60 74 80 66C100 58 110 74 130 66" />
+        <path d="M22 94C46 82 58 106 80 94C102 82 114 106 138 94" />
+        <path d="M30 122C50 114 60 130 80 122C100 114 110 130 130 122" />
       </g>
     </svg>
   )
