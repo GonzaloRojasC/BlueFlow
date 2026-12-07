@@ -4,7 +4,7 @@ Branch: `feat/blueflow-foundation` (uncommitted; user has not asked to commit) �
 
 User request, verbatim (Spanish), plus a prior clarification:
 
-- **S1** — Logo: "Arreglas el logo p, me da toc. Las líneas de al centro están todo chuecas y no se parece al logo que me dio Gemini, ya lo mejoras o cambias por otro XD" (Gonzalo, via the shared doc). User confirmed redesign without the Gemini reference: "Seguí con este rediseño, no tengo la imagen de Gemini."
+- **S1** — Logo: a teammate flagged the mark as visually off — the centre lines read as crooked and it no longer matched the original reference image. User confirmed a redesign was wanted without that reference image available.
 - **S2** — Language switch: "agregar opción de cambio de lenguaje Español/English para la solución y el repo" — a UI toggle for the app, and a bilingual README for the repo.
 - **S3** (read-only, not implemented here) — "analiza los puntos faltantes y demás pruebas que se deben hacer" — see `## Log` L4 for the delivered analysis (not a code change).
 - **S4** (read-only, not implemented here) — "cómo se debe continuar con docker y demás" — see `## Log` L5.
