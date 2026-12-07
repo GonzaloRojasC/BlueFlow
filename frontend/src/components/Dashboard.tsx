@@ -1,26 +1,30 @@
 import type { DashboardData, DashboardHost, DashboardLink, ReportEntry } from '../flow/events'
 import type { RunState } from '../flow/state'
 import type { DashboardView } from '../flow/useEventStream'
+import { useI18n } from '../i18n/useI18n'
+import type { TranslationKey } from '../i18n/translations'
 import { GlyphIcon } from './icons'
 import { ReportsCard } from './Reports'
 import { Sheet } from './Sheet'
 
+type T = (key: TranslationKey, vars?: Record<string, string | number>) => string
+
 /** Windows of alerts the server accepts (it takes 1 to 1440 minutes). */
-const WINDOWS = [
-  { minutes: 15, label: 'Last 15 min' },
-  { minutes: 60, label: 'Last hour' },
-  { minutes: 240, label: 'Last 4 hours' },
-  { minutes: 1440, label: 'Last 24 hours' },
+const WINDOWS: { minutes: number; key: TranslationKey }[] = [
+  { minutes: 15, key: 'dashboard.window15' },
+  { minutes: 60, key: 'dashboard.window60' },
+  { minutes: 240, key: 'dashboard.window240' },
+  { minutes: 1440, key: 'dashboard.window1440' },
 ]
 
 // --- helpers -----------------------------------------------------------------------------
 
-function timeLeft(expiresAt: string, from: string): string {
+function timeLeft(expiresAt: string, from: string, t: T): string {
   const minutes = Math.ceil((new Date(expiresAt).getTime() - new Date(from).getTime()) / 60000)
-  if (Number.isNaN(minutes)) return 'expiry unknown'
-  if (minutes <= 0) return 'expired'
-  if (minutes < 60) return `expires in ${minutes} min`
-  return `expires in ${Math.floor(minutes / 60)} h ${minutes % 60} min`
+  if (Number.isNaN(minutes)) return t('containments.expiryUnknown')
+  if (minutes <= 0) return t('containments.expired')
+  if (minutes < 60) return t('containments.expiresInMin', { n: minutes })
+  return t('containments.expiresInHourMin', { h: Math.floor(minutes / 60), m: minutes % 60 })
 }
 
 function clock(iso: string): string {
@@ -33,6 +37,9 @@ function epssLabel(epss: number | null): string {
   const percent = epss * 100
   return percent > 0 && percent < 1 ? '<1%' : `${Math.round(percent)}%`
 }
+
+const ROLE_KEYS: Record<string, TranslationKey> = { monitored: 'role.monitored', internal: 'role.internal', external: 'role.external' }
+const roleLabel = (role: string, t: T): string => (ROLE_KEYS[role] ? t(ROLE_KEYS[role]) : role)
 
 // --- network diagram ----------------------------------------------------------------------
 
@@ -86,20 +93,21 @@ function pairsOf(links: DashboardLink[], spots: Map<string, Spot>): Pair[] {
   return [...pairs.values()]
 }
 
-function pairLabel(pair: Pair): string {
+function pairLabel(pair: Pair, flowWord: string): string {
   const ranked = [...pair.ports.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
   const shown = ranked.slice(0, 2).map(([port]) => port)
   const more = ranked.length - shown.length
-  return `${shown.length ? shown.join(' · ') : 'flow'}${more > 0 ? ` +${more}` : ''} ×${pair.count}`
+  return `${shown.length ? shown.join(' · ') : flowWord}${more > 0 ? ` +${more}` : ''} ×${pair.count}`
 }
 
 export function NetworkDiagram({ hosts, links }: { hosts: DashboardHost[]; links: DashboardLink[] }) {
+  const { t } = useI18n()
   const spots = layout(hosts)
   const nodes = [...new Set(spots.values())]
   const pairs = pairsOf(links, spots)
   const peak = Math.max(1, ...pairs.map((p) => p.count))
   return (
-    <svg className="netmap" viewBox="0 0 640 300" role="img" aria-label={`Network diagram with ${nodes.length} host(s) and ${pairs.length} observed flow(s)`}>
+    <svg className="netmap" viewBox="0 0 640 300" role="img" aria-label={t('network.diagramAria', { n: nodes.length, m: pairs.length })}>
       <defs>
         <marker id="netmap-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M0 0L10 5L0 10z" className="netmap__arrow" />
@@ -124,7 +132,7 @@ export function NetworkDiagram({ hosts, links }: { hosts: DashboardHost[]; links
               markerEnd="url(#netmap-arrow)"
             />
             <text x={(from.x + to.x) / 2 + nx * 40} y={(from.y + to.y) / 2 + ny * 40 + 4} className="netmap__flow-label" textAnchor="middle">
-              {pairLabel(pair)}
+              {pairLabel(pair, t('network.flowWord'))}
             </text>
           </g>
         )
@@ -176,22 +184,22 @@ function Panel({ title, icon, children }: { title: string; icon: 'pulse' | 'tool
   )
 }
 
-function NetworkPanel({ data }: { data: DashboardData }) {
+function NetworkPanel({ data, t }: { data: DashboardData; t: T }) {
   return (
-    <Panel title="Network" icon="orchestrator">
+    <Panel title={t('network.title')} icon="orchestrator">
       {data.hosts.length === 0 ? (
-        <p className="card__empty">No hosts seen in this window.</p>
+        <p className="card__empty">{t('network.empty')}</p>
       ) : (
         <>
           <NetworkDiagram hosts={data.hosts} links={data.links} />
-          {data.hosts_hidden > 0 && <p className="model-note">{data.hosts_hidden} more host(s) not drawn: showing the busiest ones.</p>}
+          {data.hosts_hidden > 0 && <p className="model-note">{t('network.hidden', { n: data.hosts_hidden })}</p>}
           <ul className="hostlist">
             {data.hosts.map((host) => (
               <li key={host.name}>
                 <strong>{host.name}</strong>
-                <span className="hostlist__ip">{host.ip ?? 'no known IP'}</span>
+                <span className="hostlist__ip">{host.ip ?? t('network.noIp')}</span>
                 <span className="hostlist__meta">
-                  {host.role} · {host.alerts} alert(s) · {host.as_source} as source · {host.vulnerabilities} vulnerabilities
+                  {t('network.hostMeta', { role: roleLabel(host.role, t), alerts: host.alerts, source: host.as_source, vuln: host.vulnerabilities })}
                 </span>
               </li>
             ))}
@@ -199,7 +207,7 @@ function NetworkPanel({ data }: { data: DashboardData }) {
         </>
       )}
       {data.links.length === 0 ? (
-        <p className="card__empty">No traffic between hosts in this window.</p>
+        <p className="card__empty">{t('network.noTraffic')}</p>
       ) : (
         <div className="traffic">
           {data.links.map((link) => (
@@ -229,16 +237,16 @@ function Bar({ label, count, total, tone }: { label: string; count: number; tota
   )
 }
 
-function AlertsPanel({ data }: { data: DashboardData }) {
+function AlertsPanel({ data, t }: { data: DashboardData; t: T }) {
   const { alerts } = data
   const levels = [
-    ['Low', alerts.by_level.low, 'low'],
-    ['Medium', alerts.by_level.medium, 'medium'],
-    ['High', alerts.by_level.high, 'high'],
+    [t('alerts.low'), alerts.by_level.low, 'low'],
+    [t('alerts.medium'), alerts.by_level.medium, 'medium'],
+    [t('alerts.high'), alerts.by_level.high, 'high'],
   ] as const
   return (
-    <Panel title="Alerts" icon="pulse">
-      {alerts.truncated && <p className="model-note">Showing the newest 500 alerts of this window.</p>}
+    <Panel title={t('alerts.title')} icon="pulse">
+      {alerts.truncated && <p className="model-note">{t('alerts.truncated')}</p>}
       <div className="bars">
         {levels.map(([label, count, tone]) => (
           <Bar key={label} label={label} count={count} total={alerts.total} tone={tone} />
@@ -246,9 +254,9 @@ function AlertsPanel({ data }: { data: DashboardData }) {
       </div>
       <div className="dash__cols">
         <div>
-          <h3>Top rules</h3>
+          <h3>{t('alerts.topRules')}</h3>
           {alerts.by_rule.length === 0 ? (
-            <p className="card__empty">No alerts.</p>
+            <p className="card__empty">{t('alerts.noAlerts')}</p>
           ) : (
             <ul className="ranking">
               {alerts.by_rule.map((rule) => (
@@ -264,7 +272,7 @@ function AlertsPanel({ data }: { data: DashboardData }) {
           )}
         </div>
         <div>
-          <h3>Top sources</h3>
+          <h3>{t('alerts.topSources')}</h3>
           <ul className="ranking">
             {alerts.by_source.map((source) => (
               <li key={source.src_ip}>
@@ -273,7 +281,7 @@ function AlertsPanel({ data }: { data: DashboardData }) {
               </li>
             ))}
           </ul>
-          <h3>Agents</h3>
+          <h3>{t('alerts.agents')}</h3>
           <ul className="ranking">
             {alerts.by_agent.map((agent) => (
               <li key={agent.agent}>
@@ -282,7 +290,7 @@ function AlertsPanel({ data }: { data: DashboardData }) {
               </li>
             ))}
           </ul>
-          <h3>Ports and services</h3>
+          <h3>{t('alerts.portsServices')}</h3>
           <ul className="ranking">
             {alerts.ports.map((port) => (
               <li key={port.port}>
@@ -297,32 +305,34 @@ function AlertsPanel({ data }: { data: DashboardData }) {
   )
 }
 
-function VulnerabilitiesPanel({ data }: { data: DashboardData }) {
+const SEVERITY_KEYS = { critical: 'vuln.critical', high: 'vuln.high', medium: 'vuln.medium', low: 'vuln.low' } as const
+
+function VulnerabilitiesPanel({ data, t }: { data: DashboardData; t: T }) {
   const { vulnerabilities: v } = data
   return (
-    <Panel title="Vulnerabilities" icon="tool">
+    <Panel title={t('vuln.title')} icon="tool">
       <div className="chips">
         {(['critical', 'high', 'medium', 'low'] as const).map((level) => (
           <span key={level} className={`chip chip--sev-${level}`}>
-            {level} {v.by_severity[level]}
+            {t(SEVERITY_KEYS[level])} {v.by_severity[level]}
           </span>
         ))}
       </div>
-      {v.enrichment === 'unavailable' && <p className="model-note">EPSS/KEV unavailable right now: showing CVSS only.</p>}
+      {v.enrichment === 'unavailable' && <p className="model-note">{t('vuln.unavailable')}</p>}
       {v.top.length === 0 ? (
-        <p className="card__empty">No vulnerabilities reported.</p>
+        <p className="card__empty">{t('vuln.none')}</p>
       ) : (
         <div className="table-wrap">
           <table className="dash__table">
             <thead>
               <tr>
-                <th>CVE</th>
-                <th>Severity</th>
-                <th>CVSS</th>
-                <th>EPSS</th>
-                <th>KEV</th>
-                <th>Host</th>
-                <th>Package</th>
+                <th>{t('vuln.col.cve')}</th>
+                <th>{t('vuln.col.severity')}</th>
+                <th>{t('vuln.col.cvss')}</th>
+                <th>{t('vuln.col.epss')}</th>
+                <th>{t('vuln.col.kev')}</th>
+                <th>{t('vuln.col.host')}</th>
+                <th>{t('vuln.col.package')}</th>
               </tr>
             </thead>
             <tbody>
@@ -345,11 +355,11 @@ function VulnerabilitiesPanel({ data }: { data: DashboardData }) {
   )
 }
 
-function ContainmentsPanel({ data }: { data: DashboardData }) {
+function ContainmentsPanel({ data, t }: { data: DashboardData; t: T }) {
   return (
-    <Panel title="Containments in force" icon="incident">
+    <Panel title={t('containments.title')} icon="incident">
       {data.containments.length === 0 ? (
-        <p className="card__empty">None in force.</p>
+        <p className="card__empty">{t('containments.none')}</p>
       ) : (
         <ul className="ranking">
           {data.containments.map((c) => (
@@ -358,7 +368,7 @@ function ContainmentsPanel({ data }: { data: DashboardData }) {
                 {c.action} {c.target}
               </strong>
               <span className="ranking__meta">
-                {timeLeft(c.expires_at, data.generated_at)} ({clock(c.expires_at)})
+                {timeLeft(c.expires_at, data.generated_at, t)} ({clock(c.expires_at)})
               </span>
             </li>
           ))}
@@ -383,27 +393,28 @@ interface DashboardWindowProps {
 
 /** Second window over the app: the hosts the sources report, what the sources report and what is in force. Read-only. */
 export function DashboardWindow({ open, view, run, reports, onClose, onRefresh, onOpenReport, onRefreshReports }: DashboardWindowProps) {
+  const { t } = useI18n()
   const since = view?.since ?? 60
   const data = view?.data ?? null
   return (
-    <Sheet open={open} onClose={onClose} label="Dashboard" variant="window" className="dash">
+    <Sheet open={open} onClose={onClose} label={t('topbar.dashboard')} variant="window" className="dash">
       <header className="dash__bar">
         <div>
-          <h2 className="dash__title">Operations dashboard</h2>
-          <p className="dash__sub">{data ? `Updated ${clock(data.generated_at)}` : 'Network, alerts, vulnerabilities and containments'}</p>
+          <h2 className="dash__title">{t('dashboard.title')}</h2>
+          <p className="dash__sub">{data ? t('dashboard.subtitleUpdated', { time: clock(data.generated_at) }) : t('dashboard.subtitleDefault')}</p>
         </div>
         <div className="dash__tools">
-          <select className="model-select" aria-label="Window of alerts" value={since} onChange={(e) => onRefresh(Number(e.target.value))}>
+          <select className="model-select" aria-label={t('dashboard.windowAria')} value={since} onChange={(e) => onRefresh(Number(e.target.value))}>
             {WINDOWS.map((w) => (
               <option key={w.minutes} value={w.minutes}>
-                {w.label}
+                {t(w.key)}
               </option>
             ))}
           </select>
-          <button type="button" className="btn-ghost" aria-label="Refresh dashboard" disabled={view?.loading === true} onClick={() => onRefresh(since)}>
-            {view?.loading ? 'Loading…' : 'Refresh'}
+          <button type="button" className="btn-ghost" aria-label={t('dashboard.refreshAria')} disabled={view?.loading === true} onClick={() => onRefresh(since)}>
+            {view?.loading ? t('dashboard.loading') : t('dashboard.refresh')}
           </button>
-          <button type="button" className="icon-button" aria-label="Close dashboard" onClick={onClose}>
+          <button type="button" className="icon-button" aria-label={t('dashboard.closeAria')} onClick={onClose}>
             <GlyphIcon name="close" size={16} />
           </button>
         </div>
@@ -415,7 +426,7 @@ export function DashboardWindow({ open, view, run, reports, onClose, onRefresh, 
           </p>
         )}
         {data === null ? (
-          <p className="card__empty">{view?.error ? 'No snapshot yet.' : 'Loading dashboard…'}</p>
+          <p className="card__empty">{view?.error ? t('dashboard.noSnapshot') : t('dashboard.loadingDashboard')}</p>
         ) : (
           <>
             {Object.entries(data.errors).map(([source, note]) => (
@@ -424,18 +435,18 @@ export function DashboardWindow({ open, view, run, reports, onClose, onRefresh, 
               </p>
             ))}
             <div className="kpis">
-              <Kpi id="alerts" label="Alerts" value={String(data.alerts.total)} />
-              <Kpi id="high" label="High level" value={String(data.alerts.by_level.high)} tone={data.alerts.by_level.high ? 'alert' : undefined} />
-              <Kpi id="vulnerabilities" label="Vulnerabilities" value={String(data.vulnerabilities.total)} />
-              <Kpi id="kev" label="Known exploited" value={String(data.vulnerabilities.kev_count)} tone={data.vulnerabilities.kev_count ? 'alert' : undefined} />
-              <Kpi id="containments" label="Containments" value={String(data.containments.length)} />
-              <Kpi id="cost" label="Last run cost" value={`$${(run?.costUsd ?? 0).toFixed(3)}`} />
+              <Kpi id="alerts" label={t('dashboard.kpi.alerts')} value={String(data.alerts.total)} />
+              <Kpi id="high" label={t('dashboard.kpi.high')} value={String(data.alerts.by_level.high)} tone={data.alerts.by_level.high ? 'alert' : undefined} />
+              <Kpi id="vulnerabilities" label={t('dashboard.kpi.vulnerabilities')} value={String(data.vulnerabilities.total)} />
+              <Kpi id="kev" label={t('dashboard.kpi.kev')} value={String(data.vulnerabilities.kev_count)} tone={data.vulnerabilities.kev_count ? 'alert' : undefined} />
+              <Kpi id="containments" label={t('dashboard.kpi.containments')} value={String(data.containments.length)} />
+              <Kpi id="cost" label={t('dashboard.kpi.cost')} value={`$${(run?.costUsd ?? 0).toFixed(3)}`} />
             </div>
             <div className="dash__grid">
-              <NetworkPanel data={data} />
-              <AlertsPanel data={data} />
-              <VulnerabilitiesPanel data={data} />
-              <ContainmentsPanel data={data} />
+              <NetworkPanel data={data} t={t} />
+              <AlertsPanel data={data} t={t} />
+              <VulnerabilitiesPanel data={data} t={t} />
+              <ContainmentsPanel data={data} t={t} />
             </div>
           </>
         )}

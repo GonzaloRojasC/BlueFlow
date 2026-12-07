@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Background, BackgroundVariant, Controls, ReactFlow, useReactFlow } from '@xyflow/react'
 import { buildGraph } from '../flow/graph'
 import type { FlowState } from '../flow/state'
+import { useI18n } from '../i18n/useI18n'
 import { FlowNodeView } from './FlowNodeView'
 import { PacketEdge } from './PacketEdge'
 
@@ -47,7 +48,8 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>): string {
 }
 
 export function FlowGraph({ state }: { state: FlowState }) {
-  const { nodes, edges } = useMemo(() => buildGraph(state), [state])
+  const { lang } = useI18n()
+  const { nodes, edges } = useMemo(() => buildGraph(state, lang), [state, lang])
   const box = useRef<HTMLDivElement>(null)
   const size = useSize(box)
   const [measures, setMeasures] = useState(0)

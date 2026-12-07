@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
 import type { SocketLike } from './flow/useEventStream'
 
@@ -823,5 +823,38 @@ describe('App', () => {
       reply(socket, { hosts: 'nope' })
       expect(within(win()).getByText('Loading dashboard…')).toBeInTheDocument()
     })
+  })
+})
+
+describe('Language toggle', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('defaults to English and switches every translated label to Spanish on click', () => {
+    renderApp()
+    expect(screen.getByRole('button', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByText('Response Center')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Human approval' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Spanish' }))
+    expect(screen.getByRole('button', { name: 'Tablero' })).toBeInTheDocument()
+    expect(screen.getByText('Centro de respuesta')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Aprobación humana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cambiar a inglés' })).toBeInTheDocument()
+  })
+
+  it('persists the chosen language across a reload', () => {
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Spanish' }))
+    expect(localStorage.getItem('blueflow:lang')).toBe('es')
+    cleanup()
+    renderApp()
+    expect(screen.getByText('Centro de respuesta')).toBeInTheDocument()
+  })
+
+  it('falls back to English when localStorage holds anything else', () => {
+    localStorage.setItem('blueflow:lang', 'fr')
+    renderApp()
+    expect(screen.getByText('Response Center')).toBeInTheDocument()
   })
 })

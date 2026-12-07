@@ -3,12 +3,9 @@ export const MODELS = ['haiku', 'sonnet', 'opus'] as const
 export type ModelName = (typeof MODELS)[number]
 export const DEFAULT_MODEL: ModelName = 'haiku'
 
-export const MODEL_LABELS: Record<ModelName, string> = {
-  haiku: 'Haiku · fastest, cheapest',
-  sonnet: 'Sonnet · balanced',
-  opus: 'Opus · most capable',
+/** Translation key for each model's label and for the opus cost warning; see `i18n/translations.ts`. */
+export const MODEL_LABEL_KEYS: Record<ModelName, 'model.haiku' | 'model.sonnet' | 'model.opus'> = {
+  haiku: 'model.haiku',
+  sonnet: 'model.sonnet',
+  opus: 'model.opus',
 }
-
-/** What the evaluation measured (odd L59): sonnet cost 6-8x haiku per run; opus is priced above sonnet. */
-export const OPUS_WARNING =
-  'Opus is the most expensive model. In our evaluation sonnet already cost 6 to 8 times more than haiku per run.'

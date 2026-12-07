@@ -1,4 +1,5 @@
 /** One plain-text line per event for the log. Text may be attacker-influenced: render as text only. */
+import type { Lang } from '../i18n/translations'
 import type { BlueFlowEvent } from './events'
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : value == null ? '' : String(value))
@@ -21,8 +22,55 @@ function action(value: unknown): string {
   return `${str(v.action)} ${str(v.target)}`.trim()
 }
 
-export function describe(event: BlueFlowEvent): string {
+/** Defaults to English so every caller that does not pass a language keeps today's exact text. */
+export function describe(event: BlueFlowEvent, lang: Lang = 'en'): string {
   const d = event.data
+  if (lang === 'es') {
+    switch (event.kind) {
+      case 'service_started':
+        return `Servicio iniciado (${str(d.reconciled_orphan_rules)} regla(s) huérfana(s) eliminada(s))`
+      case 'run_started':
+        return `Ejecución iniciada sobre los últimos ${str(d.since_minutes)} min`
+      case 'run_finished':
+        return d.error
+          ? `La ejecución terminó con un error: ${clip(str(d.error), 200)}`
+          : `Ejecución finalizada: ${str(d.incidents)} incidente(s), $${Number(d.total_cost_usd ?? 0).toFixed(3)}`
+      case 'run_failed':
+        return `La ejecución falló: ${clip(str(d.error), 200)}`
+      case 'phase_started':
+        return `El agente ${str(d.agent)} comenzó`
+      case 'phase_finished':
+        return d.ok === true
+          ? `El agente ${str(d.agent)} terminó (${str(d.turns)} turnos)`
+          : `El agente ${str(d.agent)} falló: ${clip(str(d.error), 200)}`
+      case 'agent_text':
+        return `${str(d.agent)}: ${clip(str(d.text), 240)}`
+      case 'tool_call':
+        return `${str(d.agent)} → ${str(d.name)} ${json(d.input, 120)}`
+      case 'tool_result':
+        return `${d.is_error === true ? 'error de herramienta' : 'resultado de herramienta'}: ${clip(str(d.content), 200)}`
+      case 'incident_opened':
+        return `Incidente abierto: ${clip(str(d.title), 160)}`
+      case 'transition':
+        return `${str(d.from)} → ${str(d.to)}: ${clip(str(d.reason), 200)}`
+      case 'action_outcome':
+        return `${action(d.action)}: ${str(d.final_verdict ?? d.verdict)}${d.executed === true ? ' (aplicada)' : ''}${d.error ? ` — ${clip(str(d.error), 120)}` : ''}`
+      case 'approval_requested':
+        return `Aprobación necesaria: ${action(d.action)}`
+      case 'approval_closed':
+        return d.approved === true ? 'Aprobación otorgada' : 'Aprobación denegada o vencida'
+      case 'containment_reverted':
+        return `Revertido ${str(d.action)} ${str(d.target)} (${str(d.status)})`
+      case 'evidence_recorded':
+        return `Evidencia registrada, sha256 ${str(d.sha256).slice(0, 16)}…; ${d.notification_due ? `notificación pendiente para ${str(d.notification_due)}` : 'no se necesita notificación'}`
+      case 'lessons_recorded': {
+        const items = Array.isArray(d.items) ? d.items : []
+        return `${items.length} lección(es)${items.length ? `: ${clip(str(items[0]), 200)}` : ''}`
+      }
+      default:
+        return event.kind
+    }
+  }
   switch (event.kind) {
     case 'service_started':
       return `Service started (${str(d.reconciled_orphan_rules)} orphan rule(s) removed)`

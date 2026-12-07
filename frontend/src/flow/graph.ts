@@ -7,6 +7,7 @@
  * that called it. Positions are fixed here; GSAP never moves nodes.
  */
 import type { Edge, Node } from '@xyflow/react'
+import type { Lang } from '../i18n/translations'
 import type { PhaseId } from '../phases'
 import { thoughtOf } from './activity'
 import type { FlowState, RunStatus } from './state'
@@ -39,16 +40,54 @@ const BELOW_Y = 340
 /** Each node shows its label under the orb, so stacked tools need room for it. */
 const TOOL_STEP = 112
 
+interface StageDef {
+  phase: PhaseId
+  id: string
+  kind: FlowNodeKind
+}
+
 /** Pipeline stages after 01 sources (code reads the sources). */
-const STAGES: { phase: PhaseId; id: string; kind: FlowNodeKind; label: string; detail: string }[] = [
-  { phase: 'detection', id: 'agent:detection', kind: 'agent', label: 'Detection agent', detail: '02 · groups alerts' },
-  { phase: 'triage', id: 'agent:triage', kind: 'agent', label: 'Triage agent', detail: '03 · verdict + exposure' },
-  { phase: 'policy', id: 'gate:policy', kind: 'gate', label: 'Policy', detail: '04 · deterministic' },
-  { phase: 'approval', id: 'gate:approval', kind: 'gate', label: 'Human approval', detail: '05 · high impact' },
-  { phase: 'containment', id: 'gate:containment', kind: 'gate', label: 'Containment', detail: '06 · with expiry' },
-  { phase: 'evidence', id: 'gate:evidence', kind: 'gate', label: 'Evidence', detail: '07 · record' },
-  { phase: 'lessons', id: 'gate:lessons', kind: 'gate', label: 'Lessons', detail: '08 · close' },
+const STAGES: StageDef[] = [
+  { phase: 'detection', id: 'agent:detection', kind: 'agent' },
+  { phase: 'triage', id: 'agent:triage', kind: 'agent' },
+  { phase: 'policy', id: 'gate:policy', kind: 'gate' },
+  { phase: 'approval', id: 'gate:approval', kind: 'gate' },
+  { phase: 'containment', id: 'gate:containment', kind: 'gate' },
+  { phase: 'evidence', id: 'gate:evidence', kind: 'gate' },
+  { phase: 'lessons', id: 'gate:lessons', kind: 'gate' },
 ]
+
+const STAGE_TEXT_EN: Record<PhaseId, { label: string; detail: string }> = {
+  sources: { label: 'Sources', detail: '01 · reads the sources' },
+  detection: { label: 'Detection agent', detail: '02 · groups alerts' },
+  triage: { label: 'Triage agent', detail: '03 · verdict + exposure' },
+  policy: { label: 'Policy', detail: '04 · deterministic' },
+  approval: { label: 'Human approval', detail: '05 · high impact' },
+  containment: { label: 'Containment', detail: '06 · with expiry' },
+  evidence: { label: 'Evidence', detail: '07 · record' },
+  lessons: { label: 'Lessons', detail: '08 · close' },
+}
+
+const STAGE_TEXT_ES: Record<PhaseId, { label: string; detail: string }> = {
+  sources: { label: 'Fuentes', detail: '01 · lee las fuentes' },
+  detection: { label: 'Agente de detección', detail: '02 · agrupa alertas' },
+  triage: { label: 'Agente de triaje', detail: '03 · veredicto + exposición' },
+  policy: { label: 'Política', detail: '04 · determinística' },
+  approval: { label: 'Aprobación humana', detail: '05 · alto impacto' },
+  containment: { label: 'Contención', detail: '06 · con vencimiento' },
+  evidence: { label: 'Evidencia', detail: '07 · registro' },
+  lessons: { label: 'Lecciones', detail: '08 · cierre' },
+}
+
+const RESPONSE_TEXT: Record<Lang, { label: string; detail: string }> = {
+  en: { label: 'Response agent', detail: 'proposes actions only' },
+  es: { label: 'Agente de respuesta', detail: 'solo propone acciones' },
+}
+
+const ORCHESTRATOR_TEXT: Record<Lang, { label: string; waiting: string; running: (status: string) => string }> = {
+  en: { label: 'Orchestrator', waiting: 'waiting for a run', running: (status) => `run ${status}` },
+  es: { label: 'Orquestador', waiting: 'esperando una ejecución', running: (status) => `ejecución ${status}` },
+}
 
 function agentStatus(state: FlowState, agent: string): RunStatus {
   return state.agents[agent]?.status ?? 'idle'
@@ -71,10 +110,14 @@ function edge(id: string, source: string, target: string, animated: boolean, sta
   return { id, source, target, sourceHandle, targetHandle, type: 'packet', animated, data: { pulse: state.pulses[id] ?? 0 } }
 }
 
-export function buildGraph(state: FlowState): { nodes: FlowNode[]; edges: FlowEdge[] } {
+/** Defaults to English so every existing caller keeps today's exact labels. */
+export function buildGraph(state: FlowState, lang: Lang = 'en'): { nodes: FlowNode[]; edges: FlowEdge[] } {
   const nodes: FlowNode[] = []
   const edges: FlowEdge[] = []
   const columnOf: Record<string, number> = {}
+  const stageText = lang === 'es' ? STAGE_TEXT_ES : STAGE_TEXT_EN
+  const responseText = RESPONSE_TEXT[lang]
+  const orchestratorText = ORCHESTRATOR_TEXT[lang]
 
   const run = state.run
   nodes.push(
@@ -84,8 +127,8 @@ export function buildGraph(state: FlowState): { nodes: FlowNode[]; edges: FlowEd
       0,
       {
         kind: 'orchestrator',
-        label: 'Orchestrator',
-        detail: run ? `run ${run.status}` : 'waiting for a run',
+        label: orchestratorText.label,
+        detail: run ? orchestratorText.running(run.status) : orchestratorText.waiting,
         status: run?.status === 'running' ? 'running' : run?.status === 'failed' ? 'failed' : run ? 'ok' : 'idle',
         current: run?.status === 'running',
       },
@@ -95,6 +138,7 @@ export function buildGraph(state: FlowState): { nodes: FlowNode[]; edges: FlowEd
 
   STAGES.forEach((stage, index) => {
     const agent = stage.kind === 'agent' ? stage.phase : null
+    const text = stageText[stage.phase]
     columnOf[stage.phase] = index
     nodes.push(
       node(
@@ -103,11 +147,11 @@ export function buildGraph(state: FlowState): { nodes: FlowNode[]; edges: FlowEd
         PIPELINE_Y,
         {
           kind: stage.kind,
-          label: stage.label,
-          detail: stage.detail,
+          label: text.label,
+          detail: text.detail,
           status: agent ? agentStatus(state, agent) : state.activePhase === stage.phase ? 'running' : 'idle',
           current: state.activePhase === stage.phase,
-          ...(agent ? { agent, thought: thoughtOf(state, agent) } : {}),
+          ...(agent ? { agent, thought: thoughtOf(state, agent, lang) } : {}),
         },
         state,
       ),
@@ -129,12 +173,12 @@ export function buildGraph(state: FlowState): { nodes: FlowNode[]; edges: FlowEd
       BELOW_Y,
       {
         kind: 'agent',
-        label: 'Response agent',
-        detail: 'proposes actions only',
+        label: responseText.label,
+        detail: responseText.detail,
         status: agentStatus(state, 'response'),
         current: state.activeAgent === 'response',
         agent: 'response',
-        thought: thoughtOf(state, 'response'),
+        thought: thoughtOf(state, 'response', lang),
       },
       state,
     ),

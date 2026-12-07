@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import type { ChatMessage } from '../flow/state'
+import { useI18n } from '../i18n/useI18n'
 import { Markdown } from '../markdown/Markdown'
 import type { ModelName } from '../models'
 import { GlyphIcon } from './icons'
@@ -8,8 +9,6 @@ import { usePresence } from './usePresence'
 
 /** Same cap the server enforces on a question. */
 export const MAX_QUESTION = 1000
-
-const STARTERS = ['Where are we now?', 'What did the agents find?', 'What does this app do?']
 
 interface ChatDockProps {
   open: boolean
@@ -25,13 +24,12 @@ interface ChatDockProps {
 }
 
 function Message({ message }: { message: ChatMessage }) {
+  const { t } = useI18n()
   if (message.role === 'user') {
     return (
       <li className="chat-msg chat-msg--user">
         {message.approval && (
-          <span className="chat-ref">
-            Approval request: {message.approval.action} {message.approval.target}
-          </span>
+          <span className="chat-ref">{t('chat.approvalRef', { action: message.approval.action, target: message.approval.target })}</span>
         )}
         <p className="chat-msg__text">{message.text}</p>
       </li>
@@ -60,6 +58,8 @@ function Message({ message }: { message: ChatMessage }) {
  * approve, deny, run or revert anything; approvals stay the buttons in their own card.
  */
 export function ChatDock({ open, onToggle, onClose, messages, pending, model, onModel, onSend }: ChatDockProps) {
+  const { t } = useI18n()
+  const STARTERS = [t('chat.starter1'), t('chat.starter2'), t('chat.starter3')]
   const { present, panel } = usePresence(open, 'corner')
   const [draft, setDraft] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
@@ -96,7 +96,7 @@ export function ChatDock({ open, onToggle, onClose, messages, pending, model, on
         onClick={onToggle}
       >
         <GlyphIcon name="chat" size={18} />
-        Ask BlueFlow
+        {t('chat.launcher')}
       </button>
       {present && (
         <aside ref={panel} className="chat" aria-label="Assistant chat" tabIndex={-1} onKeyDown={onKeyDown}>
@@ -105,10 +105,10 @@ export function ChatDock({ open, onToggle, onClose, messages, pending, model, on
               <span className="card__icon" aria-hidden="true">
                 <GlyphIcon name="chat" size={16} />
               </span>
-              Assistant
+              {t('chat.assistant')}
             </h2>
-            <ModelSelect label="Model for the chat" value={model} onChange={onModel} />
-            <button type="button" className="icon-button" aria-label="Close chat" onClick={onClose}>
+            <ModelSelect label={t('model.chatLabel')} value={model} onChange={onModel} />
+            <button type="button" className="icon-button" aria-label={t('chat.closeAria')} onClick={onClose}>
               <GlyphIcon name="close" size={16} />
             </button>
           </header>
@@ -116,7 +116,7 @@ export function ChatDock({ open, onToggle, onClose, messages, pending, model, on
           <ul ref={scroller} className="chat__messages" aria-live="polite">
             {messages.length === 0 && (
               <li className="chat__hint">
-                <p>Ask about the app, the state of the run, the results so far or a pending approval. I only explain; decisions stay with you.</p>
+                <p>{t('chat.hint')}</p>
                 <div className="chat__starters">
                   {STARTERS.map((starter) => (
                     <button key={starter} type="button" className="chat-starter" disabled={pending} onClick={() => submit(starter)}>
@@ -132,7 +132,7 @@ export function ChatDock({ open, onToggle, onClose, messages, pending, model, on
             {pending && (
               <li className="chat-msg chat-msg--assistant chat-msg--pending">
                 <span className="chat-dots" aria-hidden="true" />
-                Thinking…
+                {t('chat.thinking')}
               </li>
             )}
           </ul>
@@ -145,10 +145,10 @@ export function ChatDock({ open, onToggle, onClose, messages, pending, model, on
           >
             <textarea
               ref={box}
-              aria-label="Your question"
+              aria-label={t('chat.questionAria')}
               rows={2}
               maxLength={MAX_QUESTION}
-              placeholder="Ask something…"
+              placeholder={t('chat.placeholder')}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -160,7 +160,7 @@ export function ChatDock({ open, onToggle, onClose, messages, pending, model, on
             />
             <button type="submit" className="btn-primary chat__send" disabled={!text || pending}>
               <GlyphIcon name="send" size={14} />
-              Send
+              {t('chat.send')}
             </button>
           </form>
         </aside>

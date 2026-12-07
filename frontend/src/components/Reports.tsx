@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReportEntry } from '../flow/events'
 import { isMarkdownPath, prettyJson, reportSubtitle, reportTitle, type ReportView } from '../flow/reports'
+import { useI18n } from '../i18n/useI18n'
 import { Markdown } from '../markdown/Markdown'
 import { GlyphIcon } from './icons'
 import { Sheet } from './Sheet'
@@ -24,8 +25,9 @@ interface ReportListProps {
 
 /** Clickable list of the evidence, notification, lessons and evaluation files the server exposes. */
 export function ReportList({ reports, onOpen, onRefresh }: ReportListProps) {
-  if (reports === null) return <p className="card__empty">Loading reports…</p>
-  if (reports.length === 0) return <p className="card__empty">No reports yet.</p>
+  const { t } = useI18n()
+  if (reports === null) return <p className="card__empty">{t('reports.loading')}</p>
+  if (reports.length === 0) return <p className="card__empty">{t('reports.none')}</p>
   return (
     <>
       <ul className="report-list">
@@ -43,10 +45,10 @@ export function ReportList({ reports, onOpen, onRefresh }: ReportListProps) {
       </ul>
       {(reports.length > MAX_SHOWN || onRefresh) && (
         <p className="report-list__more">
-          {reports.length > MAX_SHOWN ? `Showing the newest ${MAX_SHOWN} of ${reports.length}. ` : ''}
+          {reports.length > MAX_SHOWN ? t('reports.showingNewest', { n: MAX_SHOWN, total: reports.length }) : ''}
           {onRefresh && (
             <button type="button" className="link-button" onClick={onRefresh}>
-              Refresh
+              {t('reports.refresh')}
             </button>
           )}
         </p>
@@ -56,6 +58,7 @@ export function ReportList({ reports, onOpen, onRefresh }: ReportListProps) {
 }
 
 export function ReportsCard(props: ReportListProps) {
+  const { t } = useI18n()
   return (
     <section className="card reports" aria-label="Reports">
       <header className="card__header">
@@ -63,7 +66,7 @@ export function ReportsCard(props: ReportListProps) {
           <span className="card__icon" aria-hidden="true">
             <GlyphIcon name="report" size={16} />
           </span>
-          Reports
+          {t('reports.title')}
         </h2>
         {props.reports && <span className="card__meta">{props.reports.length}</span>}
       </header>
@@ -79,25 +82,26 @@ interface ReportSheetProps {
 
 /** A report as a small note over the page (a side peek, like a note app), not a full-screen takeover. */
 export function ReportSheet({ view, onClose }: ReportSheetProps) {
+  const { t } = useI18n()
   // The sheet animates out after `view` is gone: keep showing the last report while it leaves.
   const [last, setLast] = useState<ReportView | null>(view)
   if (view && view !== last) setLast(view)
   const shown = view ?? last
-  const title = shown ? reportTitle(shown.path) : 'Report'
+  const title = shown ? reportTitle(shown.path) : t('reports.defaultTitle')
   return (
     <Sheet open={view !== null} onClose={onClose} label={title} variant="side" className="note">
       {shown && (
         <>
           <header className="note__bar">
-            <span className="chip">{shown.path.startsWith('eval/') ? 'evaluation' : 'incident record'}</span>
-            <button type="button" className="icon-button" aria-label="Close report" onClick={onClose}>
+            <span className="chip">{shown.path.startsWith('eval/') ? t('reports.kindEvaluation') : t('reports.kindIncident')}</span>
+            <button type="button" className="icon-button" aria-label={t('reports.closeAria')} onClick={onClose}>
               <GlyphIcon name="close" size={16} />
             </button>
           </header>
           <div className="note__page">
             <h2 className="note__title">{title}</h2>
             <p className="note__path">{shown.path}</p>
-            {shown.status === 'loading' && <p className="card__empty">Loading…</p>}
+            {shown.status === 'loading' && <p className="card__empty">{t('dashboard.loading')}</p>}
             {shown.status === 'error' && (
               <p className="run-error" role="alert">
                 {shown.error}
@@ -107,7 +111,7 @@ export function ReportSheet({ view, onClose }: ReportSheetProps) {
               <>
                 {shown.doc.truncated && (
                   <p className="model-note" role="note">
-                    This report was cut: showing the first part of {formatSize(shown.doc.size)}.
+                    {t('reports.cut', { size: formatSize(shown.doc.size) })}
                   </p>
                 )}
                 {isMarkdownPath(shown.path) ? (

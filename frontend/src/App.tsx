@@ -9,6 +9,9 @@ import { GlyphIcon, Logo } from './components/icons'
 import { ApprovalPanel, EventLog, PhaseLane, RunControls, StatStrip } from './components/Panels'
 import { ReportSheet } from './components/Reports'
 import { type SocketFactory, useEventStream } from './flow/useEventStream'
+import { I18nProvider } from './i18n/I18nContext'
+import { useI18n } from './i18n/useI18n'
+import { LanguageToggle } from './i18n/LanguageToggle'
 import { DEFAULT_MODEL, type ModelName } from './models'
 import './App.css'
 
@@ -21,6 +24,15 @@ interface AppProps {
 
 /** Container: owns the live connection and hands plain data to the presentational parts. */
 function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
+  return (
+    <I18nProvider>
+      <AppBody url={url} socketFactory={socketFactory} />
+    </I18nProvider>
+  )
+}
+
+function AppBody({ url = DEFAULT_URL, socketFactory }: AppProps) {
+  const { t } = useI18n()
   const {
     state,
     status,
@@ -52,7 +64,7 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
   // The approval itself stays a button; this only opens the chat and asks it to explain the request.
   const explainApproval = (requestId: string) => {
     setChatOpen(true)
-    if (!chatBusy) askChat('Explain this approval request: what is it, why was it raised and what are the risks?', requestId)
+    if (!chatBusy) askChat(t('approval.explainPrompt'), requestId)
   }
 
   return (
@@ -73,8 +85,9 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
               }}
             >
               <GlyphIcon name="dashboard" size={16} />
-              Dashboard
+              {t('topbar.dashboard')}
             </button>
+            <LanguageToggle />
           </div>
           <RunControls
             status={status}
@@ -85,8 +98,8 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
         </header>
 
         <div className="titlebar">
-          <p className="titlebar__title">Response Center</p>
-          <p className="titlebar__subtitle">Wazuh alerts to contained, evidenced incidents, with a human on every high-impact step.</p>
+          <p className="titlebar__title">{t('app.titlebarTitle')}</p>
+          <p className="titlebar__subtitle">{t('app.subtitle')}</p>
         </div>
 
         <StatStrip run={state.run} tools={state.tools} approvals={state.approvals.length} />
@@ -98,11 +111,11 @@ function App({ url = DEFAULT_URL, socketFactory }: AppProps) {
                 <span className="card__icon" aria-hidden="true">
                   <GlyphIcon name="orchestrator" size={16} />
                 </span>
-                Agent topology
+                {t('topology.title')}
               </h2>
               <span className="legend">
-                <span className="legend__item legend__item--live">Active</span>
-                <span className="legend__item legend__item--fail">Failed</span>
+                <span className="legend__item legend__item--live">{t('topology.active')}</span>
+                <span className="legend__item legend__item--fail">{t('topology.failed')}</span>
               </span>
             </header>
             <div className="topology__canvas">
