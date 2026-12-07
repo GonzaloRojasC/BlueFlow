@@ -19,3 +19,6 @@ lab/.vendor/
 
 # Runtime artifacts (audit logs, evidence produced by runs)
 runs/
+
+# Local Gentle AI tooling cache (machine-specific, not part of the project)
+.atl/
