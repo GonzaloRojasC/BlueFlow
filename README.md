@@ -1,5 +1,7 @@
 # BlueFlow
 
+**English** | [Español](README.es.md)
+
 Defensive multi-agent incident response built on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview).
 
 BlueFlow links vulnerability exposure and event detection to a guarded response chain. A hybrid orchestrator fixes the incident-response phases and their gates in code, while the language model chooses which tools to use inside each phase. The LLM proposes; a deterministic policy and a human decide.
