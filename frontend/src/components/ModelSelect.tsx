@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n/useI18n'
 import { MODEL_LABEL_KEYS, MODELS, type ModelName } from '../models'
+import { GlyphIcon } from './icons'
 
 interface ModelSelectProps {
   label: string
@@ -7,26 +8,35 @@ interface ModelSelectProps {
   onChange: (model: ModelName) => void
 }
 
-const isModel = (value: string): value is ModelName => (MODELS as readonly string[]).includes(value)
+const MODEL_ICON: Record<ModelName, 'model:haiku' | 'model:sonnet' | 'model:opus'> = {
+  haiku: 'model:haiku',
+  sonnet: 'model:sonnet',
+  opus: 'model:opus',
+}
 
-/** Closed list of models; the server validates the choice again. */
+/** Model names are not translated; only the longer description (used as the tooltip) is. */
+const MODEL_SHORT: Record<ModelName, string> = { haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus' }
+
+/** Closed list of models, as pressable icon buttons; the server validates the choice again. */
 export function ModelSelect({ label, value, onChange }: ModelSelectProps) {
   const { t } = useI18n()
   return (
-    <select
-      className="model-select"
-      aria-label={label}
-      value={value}
-      onChange={(e) => {
-        if (isModel(e.target.value)) onChange(e.target.value)
-      }}
-    >
+    <div className="model-switch" role="radiogroup" aria-label={label}>
       {MODELS.map((model) => (
-        <option key={model} value={model}>
-          {t(MODEL_LABEL_KEYS[model])}
-        </option>
+        <button
+          key={model}
+          type="button"
+          role="radio"
+          aria-checked={value === model}
+          title={t(MODEL_LABEL_KEYS[model])}
+          className={value === model ? 'model-switch__option model-switch__option--active' : 'model-switch__option'}
+          onClick={() => onChange(model)}
+        >
+          <GlyphIcon name={MODEL_ICON[model]} size={15} />
+          {MODEL_SHORT[model]}
+        </button>
       ))}
-    </select>
+    </div>
   )
 }
 

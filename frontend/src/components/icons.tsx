@@ -115,6 +115,14 @@ const GLYPHS: Record<string, ReactNode> = {
       <path d="M12 7.5V12l3 2" />
     </>
   ),
+  'model:haiku': <path d="M13 2L4 14h7l-1 8 10-14h-7z" />,
+  'model:sonnet': <path d="M12 3v15M7 7h10M7 7l-3 6a3 3 0 006 0zM17 7l-3 6a3 3 0 006 0z" />,
+  'model:opus': (
+    <>
+      <path d="M4 17h16l-1.2-8.5L14 12l-2-6.5L10 12 5.2 8.5z" />
+      <path d="M4 17v2.5h16V17" />
+    </>
+  ),
 }
 
 export function NodeIcon({ id, kind, size }: { id: string; kind: FlowNodeKind; size?: number }) {
@@ -125,25 +133,28 @@ export function GlyphIcon({ name, size }: { name: keyof typeof GLYPHS; size?: nu
   return <Icon size={size}>{GLYPHS[name]}</Icon>
 }
 
-/** Shield with flowing waves: the BlueFlow mark, mirrored left-to-right so no edge or wave reads as crooked. */
+/** Shield with a single cresting wave (replaces the earlier flat parallel-line waves). */
 export function Logo({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 160 174" aria-hidden="true" className="logo">
       <defs>
-        <linearGradient id="bf-logo-stroke" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="160" y2="174">
-          <stop offset="0" stopColor="#7cf5d4" />
-          <stop offset="1" stopColor="#1fb8c9" />
+        <linearGradient id="bf-logo-wave" gradientUnits="userSpaceOnUse" x1="30" y1="140" x2="122" y2="68">
+          <stop offset="0" stopColor="#1fb8c9" />
+          <stop offset="1" stopColor="#7cf5d4" />
         </linearGradient>
       </defs>
       <path
         d="M80 10C100 18 118 24 150 34V96C150 128 120 152 80 164C40 152 10 128 10 96V34C42 24 60 18 80 10Z"
         fill="#0f1f2c"
       />
-      <g fill="none" stroke="url(#bf-logo-stroke)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M30 66C50 58 60 74 80 66C100 58 110 74 130 66" />
-        <path d="M22 94C46 82 58 106 80 94C102 82 114 106 138 94" />
-        <path d="M30 122C50 114 60 130 80 122C100 114 110 130 130 122" />
-      </g>
+      <path
+        d="M34 130C36 98 58 66 90 60C116 55 132 70 130 90C128 107 112 114 100 106C94 102 94 94 100 92"
+        fill="none"
+        stroke="url(#bf-logo-wave)"
+        strokeWidth="22"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }

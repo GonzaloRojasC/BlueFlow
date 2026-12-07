@@ -106,25 +106,27 @@ describe('App', () => {
 
   it('offers exactly haiku, sonnet and opus, with haiku selected', () => {
     renderApp()
-    const select = screen.getByLabelText('Model for the agents') as HTMLSelectElement
-    expect(Array.from(select.options).map((o) => o.value)).toEqual(['haiku', 'sonnet', 'opus'])
-    expect(select.value).toBe('haiku')
+    const group = screen.getByRole('radiogroup', { name: 'Model for the agents' })
+    const options = within(group).getAllByRole('radio')
+    expect(options.map((o) => o.textContent)).toEqual(['Haiku', 'Sonnet', 'Opus'])
+    expect(within(group).getByRole('radio', { name: 'Haiku' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('sends the chosen model with the run request', () => {
     const socket = renderApp()
-    fireEvent.change(screen.getByLabelText('Model for the agents'), { target: { value: 'sonnet' } })
+    const group = screen.getByRole('radiogroup', { name: 'Model for the agents' })
+    fireEvent.click(within(group).getByRole('radio', { name: 'Sonnet' }))
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))
     expect(sentOf(socket, 'run')).toEqual([{ type: 'run', since_minutes: 30, model: 'sonnet' }])
   })
 
   it('warns about the cost of opus, and only of opus', () => {
     renderApp()
-    const select = screen.getByLabelText('Model for the agents')
+    const group = screen.getByRole('radiogroup', { name: 'Model for the agents' })
     expect(screen.queryByRole('note')).toBeNull()
-    fireEvent.change(select, { target: { value: 'opus' } })
+    fireEvent.click(within(group).getByRole('radio', { name: 'Opus' }))
     expect(screen.getByRole('note')).toHaveTextContent(/most expensive/i)
-    fireEvent.change(select, { target: { value: 'sonnet' } })
+    fireEvent.click(within(group).getByRole('radio', { name: 'Sonnet' }))
     expect(screen.queryByRole('note')).toBeNull()
   })
 
@@ -370,20 +372,22 @@ describe('App', () => {
     it('has its own model selector with the same three models, haiku first, and warns about opus', () => {
       renderApp()
       openChat()
-      const select = within(panel()).getByLabelText('Model for the chat') as HTMLSelectElement
-      expect(Array.from(select.options).map((o) => o.value)).toEqual(['haiku', 'sonnet', 'opus'])
-      expect(select.value).toBe('haiku')
+      const group = within(panel()).getByRole('radiogroup', { name: 'Model for the chat' })
+      const options = within(group).getAllByRole('radio')
+      expect(options.map((o) => o.textContent)).toEqual(['Haiku', 'Sonnet', 'Opus'])
+      expect(within(group).getByRole('radio', { name: 'Haiku' })).toHaveAttribute('aria-checked', 'true')
       expect(within(panel()).queryByRole('note')).toBeNull()
-      fireEvent.change(select, { target: { value: 'opus' } })
+      fireEvent.click(within(group).getByRole('radio', { name: 'Opus' }))
       expect(within(panel()).getByRole('note')).toHaveTextContent(/most expensive/i)
       // The agents' selector is a different control.
-      expect((screen.getByLabelText('Model for the agents') as HTMLSelectElement).value).toBe('haiku')
+      const agentsGroup = screen.getByRole('radiogroup', { name: 'Model for the agents' })
+      expect(within(agentsGroup).getByRole('radio', { name: 'Haiku' })).toHaveAttribute('aria-checked', 'true')
     })
 
     it('sends the question with the chosen chat model and clears the box', () => {
       const socket = renderApp()
       openChat()
-      fireEvent.change(within(panel()).getByLabelText('Model for the chat'), { target: { value: 'sonnet' } })
+      fireEvent.click(within(panel()).getByRole('radio', { name: 'Sonnet' }))
       const box = within(panel()).getByLabelText('Your question') as HTMLTextAreaElement
       fireEvent.change(box, { target: { value: 'Which action ran?' } })
       fireEvent.click(within(panel()).getByRole('button', { name: 'Send' }))
