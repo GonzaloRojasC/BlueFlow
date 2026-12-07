@@ -179,3 +179,38 @@ def test_scheduler_error_log_is_bounded():
 
     scheduler = asyncio.run(scenario())
     assert 0 < len(scheduler.errors) <= ContainmentScheduler.MAX_ERRORS
+
+
+# --- a crash with no restart: nothing times the containment out until something restarts ---
+
+
+def test_an_expired_containment_outlives_a_crash_until_something_restarts():
+    """No scheduler survives a dead process, so a crash with nobody bringing the service back
+    up leaves the firewall rule in force forever: the clock moving past `expires_at` does
+    nothing by itself, because nothing is left running to call `revert_expired`. Only a
+    restart's own `reconcile()` (run fresh, against the same still-applied rule) cleans it up
+    -- proving it is the restart that matters, not the passage of time.
+    """
+    shell, clock = LabShell(), Clock()
+    pre_crash = ContainmentManager(PolicyConfig.lab(), runner=shell, clock=clock)
+    c = asyncio.run(pre_crash.apply(action("172.30.0.2", ttl=5)))
+    shell.calls.clear()
+
+    # The process dies here: no scheduler, no further call of any kind on `pre_crash`.
+    clock.now += timedelta(hours=6)  # six hours past the 5-minute TTL
+    assert pre_crash.active() == [c]
+    assert c.status == "active"
+    assert deletes(shell) == []  # nobody ever asked for the -D that would undo it
+
+    # The rule is still sitting in the real `iptables -S` the lab host would report.
+    shell.rules["iptables"] = f'-A INPUT -s 172.30.0.2/32 -m comment --comment "blueflow:{c.id}" -j DROP'
+
+    # A restart replaces the process (and its empty, freshly-created registry); `cli.py`
+    # calls `reconcile()` at startup before anything else runs.
+    post_restart = ContainmentManager(PolicyConfig.lab(), runner=shell, clock=clock)
+    removed = asyncio.run(post_restart.reconcile())
+    assert len(removed) == 1
+    assert deletes(shell) == [
+        [*VICTIM, "iptables", "-D", "INPUT", "-s", "172.30.0.2/32", "-m", "comment", "--comment",
+         f"blueflow:{c.id}", "-j", "DROP"],
+    ]
