@@ -25,7 +25,7 @@ interface ReportListProps {
 
 /** Clickable list of the evidence, notification, lessons and evaluation files the server exposes. */
 export function ReportList({ reports, onOpen, onRefresh }: ReportListProps) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   if (reports === null) return <p className="card__empty">{t('reports.loading')}</p>
   if (reports.length === 0) return <p className="card__empty">{t('reports.none')}</p>
   return (
@@ -34,7 +34,7 @@ export function ReportList({ reports, onOpen, onRefresh }: ReportListProps) {
         {reports.slice(0, MAX_SHOWN).map((report) => (
           <li key={report.path}>
             <button type="button" className={`report-item report-item--${report.kind}`} onClick={() => onOpen(report.path)}>
-              <span className="report-item__title">{reportTitle(report.path)}</span>
+              <span className="report-item__title">{reportTitle(report.path, lang)}</span>
               <span className="report-item__sub">{reportSubtitle(report)}</span>
               <span className="report-item__meta">
                 {formatWhen(report.modified)} · {formatSize(report.size)}
@@ -82,12 +82,12 @@ interface ReportSheetProps {
 
 /** A report as a small note over the page (a side peek, like a note app), not a full-screen takeover. */
 export function ReportSheet({ view, onClose }: ReportSheetProps) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   // The sheet animates out after `view` is gone: keep showing the last report while it leaves.
   const [last, setLast] = useState<ReportView | null>(view)
   if (view && view !== last) setLast(view)
   const shown = view ?? last
-  const title = shown ? reportTitle(shown.path) : t('reports.defaultTitle')
+  const title = shown ? reportTitle(shown.path, lang) : t('reports.defaultTitle')
   return (
     <Sheet open={view !== null} onClose={onClose} label={title} variant="side" className="note">
       {shown && (

@@ -159,6 +159,10 @@ const en = {
   'reports.kindIncident': 'incident record',
   'reports.closeAria': 'Close report',
   'reports.cut': 'This report was cut: showing the first part of {size}.',
+  'reports.titleEvidence': 'Evidence record',
+  'reports.titleNotification': 'Notification draft',
+  'reports.titleLessons': 'Lessons learned',
+  'reports.titleEval': 'Evaluation report',
 
   'thinking.toolCall': 'Tool call',
   'thinking.toolError': 'Tool error',
@@ -330,6 +334,10 @@ const es: Record<keyof typeof en, string> = {
   'reports.kindIncident': 'registro de incidente',
   'reports.closeAria': 'Cerrar reporte',
   'reports.cut': 'Este reporte se recortó: se muestra la primera parte de {size}.',
+  'reports.titleEvidence': 'Registro de evidencia',
+  'reports.titleNotification': 'Borrador de notificación',
+  'reports.titleLessons': 'Lecciones aprendidas',
+  'reports.titleEval': 'Reporte de evaluación',
 
   'thinking.toolCall': 'Llamada a herramienta',
   'thinking.toolError': 'Error de herramienta',

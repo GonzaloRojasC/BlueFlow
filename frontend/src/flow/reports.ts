@@ -1,4 +1,6 @@
 /** What the UI knows about the report being read, and names for the report files. */
+import type { Lang, TranslationKey } from '../i18n/translations'
+import { translate } from '../i18n/useI18n'
 import type { ReportDoc, ReportEntry, ReportKind, ServerMessage } from './events'
 
 export type ReportView =
@@ -6,11 +8,11 @@ export type ReportView =
   | { path: string; status: 'ready'; doc: ReportDoc }
   | { path: string; status: 'error'; error: string }
 
-export const KIND_LABELS: Record<ReportKind, string> = {
-  evidence: 'Evidence record',
-  notification: 'Notification draft',
-  lessons: 'Lessons learned',
-  eval: 'Evaluation report',
+const KIND_TITLE_KEYS: Record<ReportKind, TranslationKey> = {
+  evidence: 'reports.titleEvidence',
+  notification: 'reports.titleNotification',
+  lessons: 'reports.titleLessons',
+  eval: 'reports.titleEval',
 }
 
 export function kindOfPath(path: string): ReportKind {
@@ -20,7 +22,8 @@ export function kindOfPath(path: string): ReportKind {
   return 'evidence'
 }
 
-export const reportTitle = (path: string): string => KIND_LABELS[kindOfPath(path)]
+/** Defaults to English so every existing caller keeps today's exact title. */
+export const reportTitle = (path: string, lang: Lang = 'en'): string => translate(lang, KIND_TITLE_KEYS[kindOfPath(path)])
 
 /** A short line under the title: the incident and run for evidence files, the file name for evaluations. */
 export function reportSubtitle(entry: Pick<ReportEntry, 'path' | 'run' | 'incident'>): string {
